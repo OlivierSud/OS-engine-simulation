@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="OS Engine Lab — configurez un moteur, écoutez sa synthèse procédurale et exportez des boucles parfaites pour vos jeux."
+    />
+    <meta name="theme-color" content="#07090c" />
+    <title>OS Engine Lab — Synthèse moteur procédurale</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff6b2c'/%3E%3Ctext x='32' y='43' font-family='Arial' font-size='28' font-weight='700' text-anchor='middle' fill='%230b0e13'%3EOS%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">OS</div>
+        <div>
+          <h1>ENGINE LAB</h1>
+          <p data-i18n="tagline">Synthèse moteur procédurale</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="fr">FR</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+        <a
+          class="ghost-link"
+          href="https://github.com/OlivierSud/OS-engine-simulation"
+          target="_blank"
+          rel="noreferrer"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel specs-panel">
+        <div class="panel-head">
+          <span class="eyebrow" data-i18n="engine">Moteur</span>
+          <span class="pill" data-i18n="protoPill">PROTO I4</span>
+        </div>
+
+        <label class="field" for="architecture">
+          <span data-i18n="architecture">Architecture</span>
+          <select id="architecture">
+            <option value="i4" data-i18n="archI4">I4 — 2.0L</option>
+            <option disabled data-i18n="archI6">I6 — bientôt</option>
+            <option disabled data-i18n="archV8">V8 — bientôt</option>
+            <option disabled data-i18n="archV12">V12 — bientôt</option>
+            <option disabled data-i18n="archRotary">Rotatif — bientôt</option>
+          </select>
+        </label>
+
+        <div class="spec-grid">
+          <div class="spec">
+            <span data-i18n="displacement">Cylindrée</span>
+            <strong>2.0 <small data-i18n="unitL">L</small></strong>
+          </div>
+          <div class="spec">
+            <span data-i18n="idle">Ralenti</span>
+            <strong><span data-number="850">850</span> <small data-i18n="unitRpm">tr/min</small></strong>
+          </div>
+          <div class="spec">
+            <span data-i18n="limiter">Rupteur</span>
+            <strong><span data-number="6800">6 800</span> <small data-i18n="unitRpm">tr/min</small></strong>
+          </div>
+          <div class="spec">
+            <span data-i18n="layout">Disposition</span>
+            <strong data-i18n="layoutInline">En ligne</strong>
+          </div>
+        </div>
+
+        <label class="field" for="exhaust">
+          <span data-i18n="exhaust">Échappement</span>
+          <select id="exhaust">
+            <option value="stock" data-i18n="exhaustStock">Stock</option>
+            <option disabled data-i18n="exhaustSport">Sport — bientôt</option>
+            <option disabled data-i18n="exhaustStraight">Ligne directe — bientôt</option>
+          </select>
+        </label>
+
+        <p class="note" data-i18n="protoNote">
+          Le prototype couvre l'I4. Les architectures I6, V8, V12 et rotatif arrivent
+          aux prochaines étapes.
+        </p>
+      </section>
+
+      <section class="panel dash-panel">
+        <div class="gauge-wrap">
+          <svg
+            id="gauge"
+            viewBox="0 0 400 320"
+            role="img"
+            aria-label="Compte-tours"
+          ></svg>
+        </div>
+
+        <div class="digital-row">
+          <div class="digital">
+            <span id="rpm-value">0</span>
+            <small data-i18n="rpmUnit">TR/MIN</small>
+          </div>
+          <div class="digital-meta">
+            <div>
+              <span data-i18n="gear">Rapport</span>
+              <strong id="gear-value">N</strong>
+            </div>
+            <div>
+              <span data-i18n="throttle">Papillon</span>
+              <strong id="throttle-value">0%</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="throttle-track" aria-hidden="true"><i id="throttle-fill"></i></div>
+
+        <div class="state-row">
+          <span class="status-dot is-off" id="status-dot" aria-hidden="true"></span>
+          <span id="state-value" aria-live="polite">Arrêté</span>
+          <span id="limiter-badge" class="limiter-badge" hidden data-i18n="limiterActive"
+            >RUPTEUR</span
+          >
+        </div>
+
+        <div class="controls">
+          <button id="throttle-pad" class="throttle-pad" type="button" disabled>
+            <span data-i18n="holdThrottle">Maintenir pour accélérer</span>
+            <small data-i18n="keyHint">Espace / W</small>
+          </button>
+          <button id="power" class="power-button" type="button" data-i18n="startEngine">
+            Démarrer le moteur
+          </button>
+        </div>
+      </section>
+
+      <section class="panel sound-panel">
+        <div class="panel-head">
+          <span class="eyebrow" data-i18n="sound">Son</span>
+          <span class="pill">100% DSP</span>
+        </div>
+
+        <label class="range" for="volume">
+          <span data-i18n="volume">Volume</span>
+          <input id="volume" type="range" min="0" max="100" value="70" />
+          <output id="volume-out">70%</output>
+        </label>
+
+        <label class="range" for="brightness">
+          <span data-i18n="brightness">Brillance</span>
+          <input id="brightness" type="range" min="0" max="100" value="50" />
+          <output id="brightness-out">50%</output>
+        </label>
+
+        <div class="divider"></div>
+
+        <p class="hint" data-i18n="audioHint">
+          Synthèse par impulsions de combustion, filtres d'échappement et saturation.
+          Aucun échantillon audio n'est chargé.
+        </p>
+
+        <ul class="shortcuts">
+          <li>
+            <kbd>Espace</kbd> / <kbd>W</kbd>
+            <span data-i18n="shortcutThrottle">Gaz</span>
+          </li>
+          <li>
+            <kbd>Échap</kbd>
+            <span data-i18n="shortcutStop">Couper</span>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span data-i18n="footer">100 % procédural · aucun sample</span>
+      <span class="dot">·</span>
+      <span>v0.1.0</span>
+      <span class="dot">·</span>
+      <a
+        href="https://github.com/OlivierSud/OS-engine-simulation"
+        target="_blank"
+        rel="noreferrer"
+        >GitHub</a
+      >
+    </footer>
+
+    <div id="boot" class="boot" role="dialog" aria-modal="true" aria-labelledby="boot-title">
+      <div class="boot-card">
+        <div class="boot-kicker">OS ENGINE LAB</div>
+        <h2 id="boot-title" data-i18n="bootTitle">Configurez. Accélérez. Écoutez.</h2>
+        <p data-i18n="bootText">
+          Un quatre-cylindres synthétisé en temps réel, sans aucun sample. Maintenez
+          l'accélérateur pour monter au rupteur.
+        </p>
+        <button id="boot-start" class="power-button boot-cta" type="button" data-i18n="bootCta">
+          Démarrer le moteur
+        </button>
+        <p class="boot-hint" data-i18n="bootHint">
+          Casque recommandé · Le son démarre après un clic
+        </p>
+        <p id="boot-error" class="boot-error" role="alert" hidden></p>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="noscript">OS Engine Lab nécessite JavaScript pour générer le son.</div>
+    </noscript>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

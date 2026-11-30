@@ -1,0 +1,23 @@
+{
+  "name": "os-engine-simulation",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Configurateur de moteur thermique avec synthèse sonore procédurale et export de boucles parfaites.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,2 +1,126 @@
-# OS-engine-simulation
-engine sound simulation 
+# OS Engine Simulation
+
+> Configurateur de moteur thermique avec synthèse sonore procédurale en temps réel,
+> export de boucles parfaites pour jeux vidéo, déployé sur GitHub Pages.
+
+**Statut :** socle et prototype I4 implémentés localement — déploiement à déclencher.
+
+## Ce qui fonctionne déjà
+
+- Page Vite + TypeScript, bilingue FR/EN, responsive.
+- Compte-tours SVG et régime numérique.
+- Physique moteur I4 : démarreur, ralenti régulé, montée en régime, rupteur, arrêt.
+- Synthèse 100 % procédurale dans un `AudioWorklet` : impulsions de combustion,
+  filtres d'échappement, saturation, admission, bruit mécanique, pops et stéréo.
+- Accélérateur maintenu à la souris, au tactile, avec `Espace`, `W` ou `↑`.
+- Volume et brillance persistants.
+
+Prochaines phases : export WAV/MP3, rapports, architectures et échappements
+supplémentaires, détaillés dans le [plan d'action](doc/05-plan-action.md).
+
+## Objectif
+
+Permettre de :
+
+- configurer une architecture moteur (I3, I4, I6, V6, V8, V10, V12, boxer, rotatif) ;
+- entendre le son correspondant en temps réel, sans aucun sample ;
+- tester le ralenti, la montée en régime au neutre, le rupteur et les rapports ;
+- choisir un système d'échappement qui modifie le timbre ;
+- exporter une boucle de ralenti en **WAV** (avec points de boucle) ou **MP3** ;
+- utiliser le fichier directement dans Unity, Unreal, Godot, Wwise ou FMOD.
+
+## Stack
+
+- Vite + TypeScript
+- Web Audio API + AudioWorklet
+- OfflineAudioContext pour l'export (phase 5)
+- `lamejs` pour le MP3 (phase 5)
+- GitHub Actions → GitHub Pages
+- Aucun backend
+
+## Démarrage local
+
+Prérequis : **Node.js 22.12+** (npm inclus) et un navigateur avec `AudioWorklet`
+(Chrome, Edge, Firefox ou Safari récent).
+
+Double-cliquer sur :
+
+```bat
+Lancer-le-site.cmd
+```
+
+Le script installe les dépendances au premier lancement, démarre Vite et ouvre
+<http://localhost:5173/>.
+
+Équivalent manuel (PowerShell peut bloquer `npm.ps1` : utiliser `npm.cmd`) :
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+Pour tester le build de production avec le serveur statique local :
+
+```bat
+serve-local.cmd
+```
+
+Le site est alors servi sur <http://127.0.0.1:4173/>.
+
+Vérifications :
+
+```powershell
+npm.cmd run typecheck
+npm.cmd run test
+npm.cmd run build
+```
+
+## Structure du code
+
+```text
+src/
+  main.ts                 orchestration UI, clavier, boucle de rendu
+  i18n.ts                 dictionnaires FR/EN
+  audio/EngineAudio.ts    AudioContext + AudioWorklet
+  config/engines.ts       preset I4 et contrat DSP
+  physics/EnginePhysics.ts ralenti, couple, rupteur, arrêt
+  ui/gauge.ts             compte-tours SVG
+  styles.css              charte visuelle responsive
+public/worklets/engine-processor.js  DSP temps réel et rendu hors ligne
+tools/serve.mjs           serveur statique sans dépendance
+```
+
+Le même worklet est prévu pour l'export via `OfflineAudioContext` (phase 5).
+
+## Déploiement
+
+Le site est prévu sur :
+
+<https://oliviersud.github.io/OS-engine-simulation/>
+
+Le workflow GitHub Actions est décrit dans
+[doc/06-deploiement-et-serveur-local.md](doc/06-deploiement-et-serveur-local.md).
+
+## Documentation
+
+Toute la demande, les spécifications, la recherche moteur, l'architecture, le plan
+d'action et le backlog sont dans le dossier [`doc/`](doc/README.md).
+
+| Document | Contenu |
+|---|---|
+| [Demande initiale](doc/00-demande-initiale.md) | Demande brute et cadrage |
+| [Spécifications](doc/01-specifications-fonctionnelles.md) | Exigences, écrans, critères |
+| [Architecture](doc/02-architecture-technique.md) | Stack, modules, flux, ADR |
+| [Synthèse moteur](doc/03-synthese-sonore-moteur.md) | Acoustique, architectures, échappements |
+| [Export & boucle](doc/04-export-et-boucle-parfaite.md) | WAV, MP3, `smpl`, tests |
+| [Plan d'action](doc/05-plan-action.md) | Phases 0 à 6 |
+| [Déploiement & local](doc/06-deploiement-et-serveur-local.md) | Pages, scripts, dépannage |
+| [Analyse du repo de référence](doc/07-analyse-engine-audio.md) | `markeasting/engine-audio` |
+| [Interface & charte](doc/08-interface-et-charte.md) | Wireframes, tokens, i18n |
+| [Glossaire & références](doc/09-glossaire-et-references.md) | Termes, sources |
+| [Backlog](doc/10-backlog.md) | Tâches priorisées |
+
+## Licence
+
+Code prévu sous MIT (à confirmer). Aucun sample audio du repo de référence n'est
+réutilisé.
