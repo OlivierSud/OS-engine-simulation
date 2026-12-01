@@ -99,6 +99,10 @@
               <strong id="gear-value">N</strong>
             </div>
             <div>
+              <span data-i18n="speed">Vitesse</span>
+              <strong id="speed-value">0 km/h</strong>
+            </div>
+            <div>
               <span data-i18n="throttle">Papillon</span>
               <strong id="throttle-value">0%</strong>
             </div>
@@ -124,6 +128,47 @@
             Démarrer le moteur
           </button>
         </div>
+
+        <div class="drive-bar">
+          <div class="gear-box" role="group" aria-label="Transmission">
+            <button
+              id="gear-down"
+              class="gear-btn"
+              type="button"
+              data-i18n-aria="shiftDown"
+              aria-label="Rétrograder"
+            >
+              −
+            </button>
+            <button
+              id="gear-neutral"
+              class="gear-btn is-neutral is-active"
+              type="button"
+              data-i18n-aria="shiftNeutral"
+              aria-label="Neutre"
+            >
+              N
+            </button>
+            <button
+              id="gear-up"
+              class="gear-btn"
+              type="button"
+              data-i18n-aria="shiftUp"
+              aria-label="Monter un rapport"
+            >
+              +
+            </button>
+          </div>
+          <button id="brake-pad" class="brake-pad" type="button" disabled>
+            <span data-i18n="holdBrake">Freiner</span>
+            <small data-i18n="brakeHint">S / ↓</small>
+          </button>
+        </div>
+
+        <label class="auto-shift-toggle" for="auto-shift">
+          <input id="auto-shift" type="checkbox" />
+          <span data-i18n="autoShift">Vitesses auto</span>
+        </label>
       </section>
 
       <section class="panel sound-panel">
@@ -193,6 +238,18 @@
           <li>
             <kbd>Espace</kbd> / <kbd>W</kbd>
             <span data-i18n="shortcutThrottle">Gaz</span>
+          </li>
+          <li>
+            <kbd>S</kbd> / <kbd>↓</kbd>
+            <span data-i18n="shortcutBrake">Frein</span>
+          </li>
+          <li>
+            <kbd>Maj</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>
+            <span data-i18n="shortcutShift">Rapports</span>
+          </li>
+          <li>
+            <kbd>N</kbd>
+            <span data-i18n="shortcutNeutral">Neutre</span>
           </li>
           <li>
             <kbd>Échap</kbd>

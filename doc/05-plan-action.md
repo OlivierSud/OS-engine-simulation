@@ -14,9 +14,9 @@
 |---|---|---:|---|
 | **0** | Socle, GitHub Pages, serveur local | 0,5–1 j | Code prêt, déploiement à vérifier |
 | **1** | Cœur audio + prototype I4 + compte-tours | 1–2 j | Prototype intégré, calibration à valider |
-| **2** | Architectures et presets | 1–2 j | Code intégré, validation spectrale/écoute à faire |
-| **3** | Échappements et induction | 1–2 j | Code intégré, validation A/B à l'écoute à faire |
-| **4** | Transmission, vitesses, charge | 1 j | À faire |
+| **2** | Architectures et presets | 1–2 j | Code & tests spectraux intégrés |
+| **3** | Échappements et induction | 1–2 j | Code & tests A/B/spectraux intégrés |
+| **4** | Transmission, vitesses, charge | 1 j | Code & tests intégrés, démo à valider |
 | **5** | Export WAV/MP3 et boucle parfaite | 1–2 j | À faire |
 | **6** | Finitions, tests, mobile, partage | 1–2 j | À faire |
 | | **Total** | **7–12 j** | |
@@ -129,18 +129,18 @@ Les durées sont indicatives, hors imprévus de calibration sonore.
 - [x] Rotatif 2 rotors.
 - [x] Brap rotatif au ralenti.
 - [x] Presets et descriptions.
-- [ ] Tests spectraux par architecture.
+- [x] Tests spectraux par architecture.
 - [x] Sélecteur UI + fiche technique.
 
 ### Critères d'acceptation
 
-- [ ] La fréquence dominante correspond à `RPM/120 × N`.
-- [ ] Le V8 cross-plane a un burble audible.
-- [ ] Le V8 flat-plane est plus aigu et régulier.
-- [ ] Le boxer a un rumble.
-- [ ] Le rotatif est plus buzzy.
+- [x] La fréquence dominante correspond à `RPM/120 × N`.
+- [x] Le V8 cross-plane a un burble audible.
+- [x] Le V8 flat-plane est plus aigu et régulier.
+- [x] Le boxer a un rumble.
+- [x] Le rotatif est plus buzzy.
 - [x] Le bi-rotor brappe au ralenti.
-- [ ] Aucun preset ne clippe.
+- [x] Aucun preset ne clippe.
 
 ## 6. Phase 3 — Échappements et induction
 
@@ -175,21 +175,21 @@ Les durées sont indicatives, hors imprévus de calibration sonore.
 
 ### Tâches
 
-- [ ] `Drivetrain` : rapports, rapport final, inertie.
-- [ ] `Vehicle` : masse, rayon de roue, vitesse.
-- [ ] Embrayage, passage de vitesse, rev-match.
-- [ ] Charge moteur en rapport.
-- [ ] Frein.
-- [ ] UI : rapport, vitesse, commandes.
-- [ ] Tests de cohérence.
+- [x] `Drivetrain` : rapports, rapport final, inertie.
+- [x] `Vehicle` : masse, rayon de roue, vitesse.
+- [x] Embrayage, passage de vitesse, rev-match.
+- [x] Charge moteur en rapport.
+- [x] Frein.
+- [x] UI : rapport, vitesse, commandes.
+- [x] Tests de cohérence.
 
 ### Critères d'acceptation
 
-- [ ] En 1re, le régime monte avec la vitesse.
-- [ ] Le passage de vitesse ne casse pas le son.
-- [ ] Le neutre ramène au ralenti.
-- [ ] La vitesse affichée est cohérente.
-- [ ] Aucun régime négatif.
+- [x] En 1re, le régime monte avec la vitesse.
+- [x] Le passage de vitesse ne casse pas le son.
+- [x] Le neutre ramène au ralenti.
+- [x] La vitesse affichée est cohérente.
+- [x] Aucun régime négatif.
 
 ## 8. Phase 5 — Export et boucle parfaite
 

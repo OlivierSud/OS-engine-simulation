@@ -136,7 +136,7 @@
 | DSP-32 | Brap rotatif au ralenti | P1 | S | DONE |
 | UI-20 | Sélecteur complet + fiches | P0 | M | DONE |
 | UI-21 | Presets | P0 | M | DONE |
-| QA-20 | Tests spectraux par architecture | P0 | M | PARTIEL |
+| QA-20 | Tests spectraux par architecture | P0 | M | DONE |
 
 ## 6. Sprint 3 — Échappements
 
@@ -156,23 +156,23 @@
 | DSP-51 | Séparation échappement / induction | P0 | M | DONE |
 | UI-30 | Sélecteur + descriptions | P0 | M | DONE |
 | UI-31 | Curseurs par échappement / induction | P1 | S | DONE |
-| QA-30 | Tests A/B + spectres | P0 | M | PARTIEL |
+| QA-30 | Tests A/B + spectres | P0 | M | DONE |
 | QA-31 | Validation stututu / brap à l'écoute | P1 | S | PARTIEL |
 
 ## 7. Sprint 4 — Transmission
 
 | ID | Tâche | P | Taille | Statut |
 |---|---|---|---|---|
-| PHY-20 | `Drivetrain` rapports | P0 | M | TODO |
-| PHY-21 | `Vehicle` masse/rayon | P0 | S | TODO |
-| PHY-22 | Embrayage | P1 | M | TODO |
-| PHY-23 | Passage de vitesse + délai | P0 | S | TODO |
-| PHY-24 | Rev-match | P1 | S | TODO |
-| PHY-25 | Charge en rapport | P0 | M | TODO |
-| PHY-26 | Frein | P2 | S | TODO |
-| UI-40 | Rapport + vitesse | P0 | S | TODO |
-| UI-41 | Commandes vitesses | P0 | S | TODO |
-| QA-40 | Cohérence régime/vitesse | P0 | S | TODO |
+| PHY-20 | `Drivetrain` rapports | P0 | M | DONE |
+| PHY-21 | `Vehicle` masse/rayon | P0 | S | DONE |
+| PHY-22 | Embrayage | P1 | M | DONE |
+| PHY-23 | Passage de vitesse + délai | P0 | S | DONE |
+| PHY-24 | Rev-match | P1 | S | DONE |
+| PHY-25 | Charge en rapport | P0 | M | DONE |
+| PHY-26 | Frein | P2 | S | DONE |
+| UI-40 | Rapport + vitesse | P0 | S | DONE |
+| UI-41 | Commandes vitesses | P0 | S | DONE |
+| QA-40 | Cohérence régime/vitesse | P0 | S | DONE |
 
 ## 8. Sprint 5 — Export
 

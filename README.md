@@ -3,25 +3,25 @@
 > Configurateur de moteur thermique avec synthèse sonore procédurale en temps réel,
 > export de boucles parfaites pour jeux vidéo, déployé sur GitHub Pages.
 
-**Statut :** socle, 13 architectures, 5 échappements et 4 inductions implémentés localement — déploiement à déclencher.
+**Statut :** phases 1 à 4 implémentées (13 architectures, 5 échappements, 4 inductions, transmission 6 rapports et charge véhicule) — prochaine étape : export WAV/MP3 (phase 5).
 
 ## Ce qui fonctionne déjà
 
 - Page Vite + TypeScript, bilingue FR/EN, responsive.
-- Compte-tours SVG et régime numérique.
-- Physique moteur : démarreur, ralenti régulé, montée en régime, rupteur, arrêt.
+- Compte-tours SVG, régime numérique, rapport engagé (`N`, `1`–`6`) et vitesse (`km/h`).
+- Physique moteur et transmission : démarreur, ralenti régulé, montée en régime au neutre et en charge, embrayage, délai de passage, rev-match au rétrogradage, freinage, rupteur, arrêt.
 - 13 architectures : I3, I4, I5, I6, V6 60°, V6 90° odd-fire, V8 cross-plane,
   V8 flat-plane, V10, V12, boxer 4/6 et rotatif 2 rotors.
 - 5 échappements (stock, sport, cat-back, ligne directe, course) et 4 inductions
   (atmo, turbo, compresseur, blow-off), sélectionnables séparément et combinables.
 - Brap irrégulier au ralenti sur le bi-rotor.
-- Curseurs de stututu (intensité et pitch), souffle, sifflement, pops et agressivité, mémorisés par type.
+- Curseurs de stututu (intensité et pitch élargi), souffle, sifflement, pops et agressivité, mémorisés par type.
 - Synthèse 100 % procédurale dans un `AudioWorklet` : impulsions de combustion,
   filtres d'échappement, saturation, admission, bruit mécanique, pops et stéréo.
-- Accélérateur maintenu à la souris, au tactile, avec `Espace`, `W` ou `↑`.
+- Commandes complètes : gaz maintenu (`Espace`, `W`, `↑`), frein (`S`, `↓`), rapports (`Maj + ↑/↓`, `N` pour neutre, ou boutons tactiles).
 - Volume et brillance persistants.
 
-Prochaines phases : transmission/rapports, export WAV/MP3, finitions, détaillées
+Prochaines phases : export WAV/MP3 (phase 5) et finitions (phase 6), détaillées
 dans le [plan d'action](doc/05-plan-action.md).
 
 ## Objectif
@@ -89,7 +89,9 @@ src/
   i18n.ts                 dictionnaires FR/EN
   audio/EngineAudio.ts    AudioContext + AudioWorklet
   config/engines.ts       presets architectures + échappements/induction
-  physics/EnginePhysics.ts ralenti, couple, rupteur, arrêt
+  physics/EnginePhysics.ts ralenti, couple, rupteur, arrêt, couplage boîte
+  physics/Drivetrain.ts    boîte 6 rapports, embrayage, délai et rev-match
+  physics/Vehicle.ts       masse, rayon de roue, aéro, freinage, vitesse
   ui/gauge.ts             compte-tours SVG
   styles.css              charte visuelle responsive
 public/worklets/engine-processor.js  DSP temps réel et rendu hors ligne

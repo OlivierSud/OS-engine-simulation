@@ -32,6 +32,7 @@ const STORAGE_LANG = 'os-engine:lang';
 const STORAGE_VOLUME = 'os-engine:volume';
 const STORAGE_BRIGHTNESS = 'os-engine:brightness';
 const STORAGE_TUNING = 'os-engine:tuning';
+const STORAGE_AUTO_SHIFT = 'os-engine:auto-shift';
 
 type RunState = 'off' | 'starting' | 'running' | 'stopping';
 type ExhaustTuning = { drive: number; popAmount: number };
@@ -99,6 +100,7 @@ const bootError = byId<HTMLParagraphElement>('boot-error');
 const gauge = byId<SVGSVGElement>('gauge');
 const rpmValue = byId<HTMLSpanElement>('rpm-value');
 const gearValue = byId<HTMLElement>('gear-value');
+const speedValue = byId<HTMLElement>('speed-value');
 const throttleValue = byId<HTMLElement>('throttle-value');
 const throttleFill = byId<HTMLElement>('throttle-fill');
 const stateValue = byId<HTMLSpanElement>('state-value');
@@ -106,6 +108,11 @@ const statusDot = byId<HTMLSpanElement>('status-dot');
 const limiterBadge = byId<HTMLSpanElement>('limiter-badge');
 const power = byId<HTMLButtonElement>('power');
 const throttlePad = byId<HTMLButtonElement>('throttle-pad');
+const brakePad = byId<HTMLButtonElement>('brake-pad');
+const gearDown = byId<HTMLButtonElement>('gear-down');
+const gearNeutral = byId<HTMLButtonElement>('gear-neutral');
+const gearUp = byId<HTMLButtonElement>('gear-up');
+const autoShiftInput = byId<HTMLInputElement>('auto-shift');
 const volume = byId<HTMLInputElement>('volume');
 const brightness = byId<HTMLInputElement>('brightness');
 const volumeOut = byId<HTMLOutputElement>('volume-out');
@@ -148,6 +155,7 @@ let bootFailed = false;
 let lastState: RunState | '' = '';
 let lastLimiter = false;
 let lastRpmText = '';
+let lastSpeedText = '';
 let lastThrottleText = '';
 
 function t(key: MessageKey, vars?: Record<string, string | number>): string {
@@ -463,6 +471,33 @@ function setThrottleHeld(value: boolean): void {
   throttlePad.classList.toggle('is-active', value);
 }
 
+function setBrakeHeld(value: boolean): void {
+  if (value && !physics.running && physics.speedKmh < 0.5) {
+    return;
+  }
+
+  physics.setBrake(value ? 1 : 0);
+  brakePad.classList.toggle('is-active', value);
+}
+
+function shiftUp(): void {
+  if (physics.shiftUp()) {
+    updateUi(true);
+  }
+}
+
+function shiftDown(): void {
+  if (physics.shiftDown()) {
+    updateUi(true);
+  }
+}
+
+function setNeutral(): void {
+  if (physics.setNeutral()) {
+    updateUi(true);
+  }
+}
+
 function applyLanguage(next: Lang): void {
   lang = next;
   storageSet(STORAGE_LANG, next);
@@ -474,6 +509,14 @@ function applyLanguage(next: Lang): void {
 
     if (key && key in messages[next]) {
       element.textContent = t(key);
+    }
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((element) => {
+    const key = element.dataset.i18nAria as MessageKey | undefined;
+
+    if (key && key in messages[next]) {
+      element.setAttribute('aria-label', t(key));
     }
   });
 
@@ -505,12 +548,18 @@ function updateUi(force = false): void {
   const state = getState();
   const limiter = physics.limiterActive;
   const rpmText = formatNumber(displayRpm, lang);
+  const speedText = `${formatNumber(physics.speedKmh, lang)} ${t('speedUnit')}`;
   const throttleText = `${Math.round(physics.throttle * 100)}%`;
 
   if (force || rpmText !== lastRpmText) {
     rpmValue.textContent = rpmText;
     gauge.setAttribute('aria-label', t('rpmAria', { rpm: Math.round(displayRpm) }));
     lastRpmText = rpmText;
+  }
+
+  if (force || speedText !== lastSpeedText) {
+    speedValue.textContent = speedText;
+    lastSpeedText = speedText;
   }
 
   if (force || throttleText !== lastThrottleText) {
@@ -541,10 +590,20 @@ function updateUi(force = false): void {
     lastLimiter = limiter;
   }
 
-  const gearText = 'N';
+  const gearText = physics.gearLabel;
 
   if (gearValue.textContent !== gearText) {
     gearValue.textContent = gearText;
+  }
+
+  gearDown.disabled = physics.gear <= 0;
+  gearNeutral.disabled = physics.gear === 0;
+  gearNeutral.classList.toggle('is-active', physics.gear === 0);
+  gearUp.disabled = physics.gear >= physics.drivetrain.maxGear;
+
+  if (autoShiftInput.checked !== physics.autoShift) {
+    autoShiftInput.checked = physics.autoShift;
+    storageSet(STORAGE_AUTO_SHIFT, physics.autoShift ? '1' : '0');
   }
 
   const powerLabel = physics.running ? t('stopEngine') : t('startEngine');
@@ -555,10 +614,12 @@ function updateUi(force = false): void {
 
   power.disabled = audioStarting;
   throttlePad.disabled = !physics.running;
+  brakePad.disabled = !physics.running && physics.speedKmh < 0.5;
 }
 
 function stopEngine(): void {
   setThrottleHeld(false);
+  setBrakeHeld(false);
   physics.stop();
   updateUi(true);
 }
@@ -708,14 +769,64 @@ const releaseThrottle = (): void => {
   setThrottleHeld(false);
 };
 
+const releaseBrake = (): void => {
+  setBrakeHeld(false);
+};
+
+const releasePedals = (): void => {
+  releaseThrottle();
+  releaseBrake();
+};
+
 throttlePad.addEventListener('pointerup', releaseThrottle);
 throttlePad.addEventListener('pointercancel', releaseThrottle);
 throttlePad.addEventListener('lostpointercapture', releaseThrottle);
-window.addEventListener('pointerup', releaseThrottle);
-window.addEventListener('pointercancel', releaseThrottle);
+brakePad.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || brakePad.disabled) {
+    return;
+  }
+
+  event.preventDefault();
+  brakePad.setPointerCapture(event.pointerId);
+  setBrakeHeld(true);
+  (document.activeElement as HTMLElement | null)?.blur();
+});
+brakePad.addEventListener('pointerup', releaseBrake);
+brakePad.addEventListener('pointercancel', releaseBrake);
+brakePad.addEventListener('lostpointercapture', releaseBrake);
+brakePad.addEventListener('contextmenu', (event) => event.preventDefault());
+
+window.addEventListener('pointerup', releasePedals);
+window.addEventListener('pointercancel', releasePedals);
 throttlePad.addEventListener('contextmenu', (event) => event.preventDefault());
 
+gearDown.addEventListener('click', () => {
+  shiftDown();
+  gearDown.blur();
+});
+
+gearNeutral.addEventListener('click', () => {
+  setNeutral();
+  gearNeutral.blur();
+});
+
+gearUp.addEventListener('click', () => {
+  shiftUp();
+  gearUp.blur();
+});
+
+autoShiftInput.checked = storageGet(STORAGE_AUTO_SHIFT) === '1';
+physics.setAutoShift(autoShiftInput.checked);
+
+autoShiftInput.addEventListener('change', () => {
+  physics.setAutoShift(autoShiftInput.checked);
+  storageSet(STORAGE_AUTO_SHIFT, autoShiftInput.checked ? '1' : '0');
+  autoShiftInput.blur();
+  updateUi(true);
+});
+
 const throttleKeys = new Set(['Space', 'KeyW', 'ArrowUp']);
+const brakeKeys = new Set(['KeyS', 'ArrowDown']);
 
 window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement | null;
@@ -733,7 +844,51 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
-  if (!throttleKeys.has(event.code) || event.repeat) {
+  if (!event.repeat) {
+    if (
+      (event.shiftKey && event.code === 'ArrowUp') ||
+      event.code === 'PageUp' ||
+      event.code === 'NumpadAdd' ||
+      event.code === 'KeyE'
+    ) {
+      event.preventDefault();
+      shiftUp();
+      return;
+    }
+
+    if (
+      (event.shiftKey && event.code === 'ArrowDown') ||
+      event.code === 'PageDown' ||
+      event.code === 'NumpadSubtract' ||
+      event.code === 'KeyQ'
+    ) {
+      event.preventDefault();
+      shiftDown();
+      return;
+    }
+
+    if (event.code === 'KeyN') {
+      event.preventDefault();
+      setNeutral();
+      return;
+    }
+  }
+
+  if (event.repeat) {
+    return;
+  }
+
+  if (brakeKeys.has(event.code) && !event.shiftKey) {
+    if (!physics.running && physics.speedKmh < 0.5) {
+      return;
+    }
+
+    event.preventDefault();
+    setBrakeHeld(true);
+    return;
+  }
+
+  if (!throttleKeys.has(event.code) || event.shiftKey) {
     return;
   }
 
@@ -753,9 +908,12 @@ window.addEventListener('keyup', (event) => {
   if (throttleKeys.has(event.code)) {
     setThrottleHeld(false);
   }
+  if (brakeKeys.has(event.code)) {
+    setBrakeHeld(false);
+  }
 });
 
-window.addEventListener('blur', releaseThrottle);
+window.addEventListener('blur', releasePedals);
 
 volume.addEventListener('input', syncVolume);
 brightness.addEventListener('input', syncBrightness);
@@ -790,7 +948,7 @@ induction.addEventListener('change', () => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    releaseThrottle();
+    releasePedals();
     audio.setVolume(0);
   } else {
     lastTime = performance.now();
@@ -819,6 +977,13 @@ if (import.meta.env.DEV) {
       },
       throttle: (value: number): void => {
         physics.setThrottle(value);
+      },
+      brake: (value: number): void => {
+        physics.setBrake(value);
+      },
+      gear: (value: number): void => {
+        physics.setGear(value);
+        updateUi(true);
       },
       preset: (id: string): void => {
         applyPreset(getEnginePreset(id));
