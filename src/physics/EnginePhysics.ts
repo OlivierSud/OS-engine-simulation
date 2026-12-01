@@ -102,6 +102,8 @@ export class EnginePhysics {
     );
 
     let torque = 0;
+    const reactivity = this.spec.reactivity ?? 1;
+    const torqueScale = this.spec.peakTorqueNm / 190;
 
     if (this.running) {
       if (this.starting) {
@@ -112,7 +114,7 @@ export class EnginePhysics {
 
       if (this.throttle < 0.08) {
         const idleError = this.spec.idle - this.rpm;
-        const idleThrottle = clamp(0.11 + idleError * 0.0024, 0, 0.32);
+        const idleThrottle = clamp(0.11 + idleError * 0.0032, 0, 0.48);
         torque += idleThrottle * this.spec.peakTorqueNm * torqueCurve;
       }
 
@@ -125,12 +127,18 @@ export class EnginePhysics {
         torque = 0;
       }
 
-      if (this.throttle < 0.05) {
-        const overrun = clamp((this.rpm - this.spec.idle) / 1000, 0, 1);
-        torque -= 40 * overrun;
+      const closedThrottle = clamp(1 - this.throttle * 1.25, 0, 1);
+      if (closedThrottle > 0) {
+        const rpmAboveIdle = Math.max(0, this.rpm - this.spec.idle);
+        const overrunFactor = clamp(rpmAboveIdle / 750, 0, 1);
+        torque -=
+          closedThrottle *
+          torqueScale *
+          reactivity *
+          (95 * overrunFactor + rpmAboveIdle * 0.018);
       }
     } else {
-      torque -= 60;
+      torque -= Math.max(60, this.spec.peakTorqueNm * 0.45);
     }
 
     const friction = this.rpm > 1 ? 9 + this.rpm * 0.0035 : 4;

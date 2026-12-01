@@ -7,6 +7,7 @@ export interface EngineSpec {
   peakTorqueNm: number;
   peakTorqueRpm: number;
   inertiaKgM2: number;
+  reactivity?: number;
 }
 
 export type ExhaustId = 'stock' | 'sport' | 'catback' | 'straight' | 'race';
@@ -139,12 +140,14 @@ function makePreset(input: PresetInput): EnginePreset {
     pulseSharpness = 1,
     pulseTone = 1,
     idleBrap = 0,
+    reactivity = 1,
     exhaust,
     ...spec
   } = input;
 
   return {
     ...spec,
+    reactivity,
     firingOffsets: firingOffsets ?? evenOffsets(firingEvents),
     banks,
     bankGains,
@@ -301,6 +304,7 @@ export const I3_ENGINE = makePreset({
   peakTorqueNm: 120,
   peakTorqueRpm: 4000,
   inertiaKgM2: 0.35,
+  reactivity: 1.1,
   pulseSharpness: 1.15,
   pulseTone: 0.9,
   description: {
@@ -324,6 +328,7 @@ export const I4_ENGINE = makePreset({
   peakTorqueNm: 190,
   peakTorqueRpm: 4200,
   inertiaKgM2: 0.5,
+  reactivity: 1.0,
   description: {
     fr: 'Quatre cylindres en ligne, référence plate et franche.',
     en: 'Inline four, flat and direct reference.',
@@ -345,6 +350,7 @@ export const I5_ENGINE = makePreset({
   peakTorqueNm: 230,
   peakTorqueRpm: 4500,
   inertiaKgM2: 0.6,
+  reactivity: 1.05,
   pulseSharpness: 1.05,
   description: {
     fr: 'Cinq cylindres, warble entre le I4 et le I6.',
@@ -367,6 +373,7 @@ export const I6_ENGINE = makePreset({
   peakTorqueNm: 300,
   peakTorqueRpm: 4500,
   inertiaKgM2: 0.7,
+  reactivity: 1.15,
   pulseSharpness: 0.95,
   pulseTone: 1.05,
   description: {
@@ -392,6 +399,7 @@ export const V6_60_ENGINE = makePreset({
   peakTorqueNm: 290,
   peakTorqueRpm: 4800,
   inertiaKgM2: 0.65,
+  reactivity: 1.25,
   pulseSharpness: 0.95,
   pulseTone: 1.1,
   description: {
@@ -418,6 +426,7 @@ export const V6_90_ODD_ENGINE = makePreset({
   peakTorqueNm: 330,
   peakTorqueRpm: 4000,
   inertiaKgM2: 0.8,
+  reactivity: 0.85,
   pulseSharpness: 1.1,
   pulseTone: 0.9,
   description: {
@@ -443,6 +452,7 @@ export const V8_CROSS_ENGINE = makePreset({
   peakTorqueNm: 420,
   peakTorqueRpm: 4500,
   inertiaKgM2: 1.0,
+  reactivity: 0.75,
   pulseSharpness: 1.08,
   pulseTone: 0.85,
   description: {
@@ -468,6 +478,7 @@ export const V8_FLAT_ENGINE = makePreset({
   peakTorqueNm: 400,
   peakTorqueRpm: 6000,
   inertiaKgM2: 0.75,
+  reactivity: 1.5,
   pulseSharpness: 0.85,
   pulseTone: 1.15,
   description: {
@@ -493,6 +504,7 @@ export const V10_ENGINE = makePreset({
   peakTorqueNm: 540,
   peakTorqueRpm: 6500,
   inertiaKgM2: 0.8,
+  reactivity: 1.7,
   pulseSharpness: 0.85,
   pulseTone: 1.2,
   description: {
@@ -518,6 +530,7 @@ export const V12_ENGINE = makePreset({
   peakTorqueNm: 600,
   peakTorqueRpm: 7000,
   inertiaKgM2: 0.9,
+  reactivity: 1.55,
   pulseSharpness: 0.8,
   pulseTone: 1.25,
   description: {
@@ -543,6 +556,7 @@ export const BOXER4_ENGINE = makePreset({
   peakTorqueNm: 250,
   peakTorqueRpm: 4500,
   inertiaKgM2: 0.6,
+  reactivity: 1.05,
   pulseSharpness: 1.15,
   pulseTone: 0.9,
   description: {
@@ -568,6 +582,7 @@ export const BOXER6_ENGINE = makePreset({
   peakTorqueNm: 350,
   peakTorqueRpm: 5000,
   inertiaKgM2: 0.7,
+  reactivity: 1.4,
   pulseSharpness: 1.05,
   pulseTone: 0.95,
   description: {
@@ -593,6 +608,7 @@ export const ROTARY2_ENGINE = makePreset({
   peakTorqueNm: 220,
   peakTorqueRpm: 5500,
   inertiaKgM2: 0.35,
+  reactivity: 1.85,
   pulseSharpness: 0.55,
   pulseTone: 1.6,
   idleBrap: 0.85,

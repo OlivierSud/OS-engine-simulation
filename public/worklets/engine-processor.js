@@ -353,12 +353,11 @@ class EngineProcessor extends AudioWorkletProcessor {
         : induction === 'supercharged'
           ? 4200 + 3000 * clamp(rpmAverage / Math.max(config.limiter, 1), 0, 1)
           : 6000;
+    const flutterFreq = 450 * Math.pow(12, flutterPitch);
+    const flutterQ = 1.55 + 0.45 * flutterPitch;
+    const flutterGain = clamp(Math.sqrt(1800 / flutterFreq), 0.7, 1.7);
     this.filters.whistle.bandpass(fs, whistleFrequency, 2.2);
-    this.filters.flutter.bandpass(
-      fs,
-      1200 + 1800 * flutterPitch,
-      1.1,
-    );
+    this.filters.flutter.bandpass(fs, flutterFreq, flutterQ);
     this.filters.brap.bandpass(fs, 220, 1.0);
     this.filters.pop.bandpass(fs, 950, 0.85);
 
@@ -613,7 +612,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       let flutter = 0;
 
       if (this.flutterEnv > 0.0005) {
-        this.flutterPhase += (4 + 8 * flutterPitch) / fs;
+        this.flutterPhase += (3.5 + 11.5 * flutterPitch) / fs;
         if (this.flutterPhase >= 1) {
           this.flutterPhase -= 1;
         }
@@ -626,7 +625,8 @@ class EngineProcessor extends AudioWorkletProcessor {
           this.filters.flutter.process(this.random()) *
           this.flutterEnv *
           gate *
-          0.9;
+          0.95 *
+          flutterGain;
         this.flutterEnv *= 0.99992;
       } else {
         this.flutterEnv = 0;

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { I4_ENGINE } from '../config/engines';
+import {
+  ENGINE_PRESETS,
+  I4_ENGINE,
+  ROTARY2_ENGINE,
+  V8_CROSS_ENGINE,
+  V8_FLAT_ENGINE,
+  V10_ENGINE,
+  type EngineSpec,
+} from '../config/engines';
 import { EnginePhysics } from './EnginePhysics';
 
 const STEP = 1 / 60;
@@ -12,8 +20,8 @@ function run(physics: EnginePhysics, seconds: number): void {
   }
 }
 
-function startAndSettle(): EnginePhysics {
-  const physics = new EnginePhysics(I4_ENGINE);
+function startAndSettle(spec: EngineSpec = I4_ENGINE): EnginePhysics {
+  const physics = new EnginePhysics(spec);
   physics.start();
   run(physics, 4);
 
@@ -110,5 +118,60 @@ describe('EnginePhysics — I4', () => {
     expect(physics.running).toBe(true);
     expect(physics.rpm).toBeGreaterThanOrEqual(I4_ENGINE.idle - 30);
     expect(physics.rpm).toBeLessThanOrEqual(I4_ENGINE.idle + 30);
+  });
+
+  it('drops revs quickly on throttle release without dipping far below idle', () => {
+    const physics = startAndSettle();
+    physics.setThrottle(1);
+    run(physics, 2);
+
+    const peakRpm = physics.rpm;
+    physics.setThrottle(0);
+
+    let minRpm = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < Math.round(1.5 / STEP); i += 1) {
+      physics.update(STEP);
+      minRpm = Math.min(minRpm, physics.rpm);
+    }
+
+    const dropRatio = (peakRpm - physics.rpm) / (peakRpm - I4_ENGINE.idle);
+    expect(dropRatio).toBeGreaterThan(0.75);
+    expect(minRpm).toBeGreaterThan(I4_ENGINE.idle - 120);
+  });
+
+  it('drops revs faster on reactive engines than on heavier ones', () => {
+    const measureDropPerSecond = (spec: EngineSpec): number => {
+      const physics = startAndSettle(spec);
+      physics.setThrottle(1);
+      run(physics, 1.5);
+      const startRpm = physics.rpm;
+      physics.setThrottle(0);
+      run(physics, 0.5);
+      return (startRpm - physics.rpm) / 0.5;
+    };
+
+    const crossDrop = measureDropPerSecond(V8_CROSS_ENGINE);
+    const i4Drop = measureDropPerSecond(I4_ENGINE);
+    const flatDrop = measureDropPerSecond(V8_FLAT_ENGINE);
+    const v10Drop = measureDropPerSecond(V10_ENGINE);
+    const rotaryDrop = measureDropPerSecond(ROTARY2_ENGINE);
+
+    expect(flatDrop).toBeGreaterThan(i4Drop);
+    expect(v10Drop).toBeGreaterThan(crossDrop * 1.5);
+    expect(rotaryDrop).toBeGreaterThan(i4Drop * 1.3);
+  });
+
+  it('settles cleanly at idle for all 13 engine presets after revving', () => {
+    for (const preset of ENGINE_PRESETS) {
+      const physics = startAndSettle(preset);
+      physics.setThrottle(1);
+      run(physics, 1.5);
+      physics.setThrottle(0);
+      run(physics, 3.5);
+
+      expect(physics.rpm).toBeGreaterThanOrEqual(preset.idle - 40);
+      expect(physics.rpm).toBeLessThanOrEqual(preset.idle + 40);
+      expect(Number.isFinite(physics.rpm)).toBe(true);
+    }
   });
 });
