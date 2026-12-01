@@ -1,6 +1,7 @@
 const CX = 200;
 const CY = 190;
 const RADIUS = 145;
+const NEEDLE_RADIUS = RADIUS - 7;
 const START_ANGLE = -120;
 const END_ANGLE = 120;
 
@@ -31,12 +32,12 @@ function arcPath(radius: number, startAngle: number, endAngle: number): string {
   ].join(' ');
 }
 
-function angleForRpm(rpm: number): number {
+export function angleForRpm(rpm: number): number {
   const ratio = Math.min(1, Math.max(0, rpm / GAUGE_MAX_RPM));
   return START_ANGLE + ratio * (END_ANGLE - START_ANGLE);
 }
 
-export function buildGauge(svg: SVGSVGElement): void {
+export function buildGauge(svg: SVGSVGElement, redlineRpm = GAUGE_REDLINE_RPM): void {
   const ticks: string[] = [];
 
   for (let index = 0; index <= 16; index += 1) {
@@ -47,7 +48,7 @@ export function buildGauge(svg: SVGSVGElement): void {
     const outerRadius = RADIUS;
     const inner = polar(angle, innerRadius);
     const outer = polar(angle, outerRadius);
-    const isRedline = rpm >= GAUGE_REDLINE_RPM;
+    const isRedline = rpm >= redlineRpm;
     const stroke = major ? (isRedline ? '#ff6b6b' : '#9aa7b8') : '#3b4655';
 
     ticks.push(
@@ -63,11 +64,11 @@ export function buildGauge(svg: SVGSVGElement): void {
     }
   }
 
-  const redlineStart = angleForRpm(GAUGE_REDLINE_RPM);
+  const redlineStart = angleForRpm(redlineRpm);
 
   svg.innerHTML = `
     <defs>
-      <linearGradient id="needleGrad" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id="needleGrad" gradientUnits="userSpaceOnUse" x1="${CX}" y1="${CY - NEEDLE_RADIUS}" x2="${CX}" y2="${CY}">
         <stop offset="0%" stop-color="#ffd166" />
         <stop offset="55%" stop-color="#ff8a3d" />
         <stop offset="100%" stop-color="#ff4d2e" />
@@ -76,13 +77,6 @@ export function buildGauge(svg: SVGSVGElement): void {
         <stop offset="0%" stop-color="#2a3442" />
         <stop offset="100%" stop-color="#0b0e13" />
       </radialGradient>
-      <filter id="needleGlow" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="3" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
     </defs>
 
     <path d="${arcPath(RADIUS, START_ANGLE, END_ANGLE)}" fill="none" stroke="#161d27" stroke-width="11" stroke-linecap="round" />
@@ -91,7 +85,8 @@ export function buildGauge(svg: SVGSVGElement): void {
     ${ticks.join('')}
 
     <g id="needle" transform="rotate(${START_ANGLE} ${CX} ${CY})">
-      <line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY - RADIUS + 18}" stroke="url(#needleGrad)" stroke-width="5" stroke-linecap="round" filter="url(#needleGlow)" />
+      <line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY - NEEDLE_RADIUS}" stroke="url(#needleGrad)" stroke-width="4.5" stroke-linecap="round" />
+      <circle cx="${CX}" cy="${CY - NEEDLE_RADIUS}" r="3.2" fill="#ffd166" />
       <line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY + 22}" stroke="#ff6b2c" stroke-width="9" stroke-linecap="round" opacity="0.45" />
     </g>
 
@@ -111,6 +106,7 @@ export function updateGauge(svg: SVGSVGElement, rpm: number): void {
     return;
   }
 
-  const angle = angleForRpm(rpm);
+  const safeRpm = Math.min(GAUGE_MAX_RPM, Math.max(0, rpm));
+  const angle = angleForRpm(safeRpm);
   needle.setAttribute('transform', `rotate(${angle.toFixed(2)} ${CX} ${CY})`);
 }

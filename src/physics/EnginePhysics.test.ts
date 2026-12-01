@@ -35,6 +35,15 @@ describe('EnginePhysics — I4', () => {
     expect(physics.throttle).toBe(0);
   });
 
+  it('responds to a throttle press within 150 ms', () => {
+    const physics = startAndSettle();
+    const idleRpm = physics.rpm;
+    physics.setThrottle(1);
+    run(physics, 0.15);
+
+    expect(physics.rpm).toBeGreaterThan(idleRpm + 100);
+  });
+
   it('revs from idle to the limiter in 1.5–3 seconds', () => {
     const physics = startAndSettle();
     physics.setThrottle(1);

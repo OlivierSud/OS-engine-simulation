@@ -1,15 +1,46 @@
 import './styles.css';
 import { EngineAudio } from './audio/EngineAudio';
-import { I4_ENGINE, toDspConfig } from './config/engines';
-import { formatNumber, isLang, messages, translate, type Lang, type MessageKey } from './i18n';
+import {
+  ENGINE_PRESETS,
+  EXHAUST_PRESETS,
+  getEnginePreset,
+  getExhaustPreset,
+  getInductionPreset,
+  I4_ENGINE,
+  INDUCTION_PRESETS,
+  toDspConfig,
+  type EngineLayout,
+  type EnginePreset,
+  type ExhaustDspConfig,
+  type ExhaustId,
+  type InductionDspConfig,
+  type InductionId,
+} from './config/engines';
+import {
+  formatDecimal,
+  formatNumber,
+  isLang,
+  messages,
+  translate,
+  type Lang,
+  type MessageKey,
+} from './i18n';
 import { EnginePhysics } from './physics/EnginePhysics';
 import { buildGauge, updateGauge } from './ui/gauge';
 
 const STORAGE_LANG = 'os-engine:lang';
 const STORAGE_VOLUME = 'os-engine:volume';
 const STORAGE_BRIGHTNESS = 'os-engine:brightness';
+const STORAGE_TUNING = 'os-engine:tuning';
 
 type RunState = 'off' | 'starting' | 'running' | 'stopping';
+type ExhaustTuning = { drive: number; popAmount: number };
+type InductionTuning = {
+  turboWhistle: number;
+  flutterAmount: number;
+  flutterPitch: number;
+  blowAmount: number;
+};
 
 function byId<T extends Element = HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -52,6 +83,16 @@ function readStoredNumber(key: string, fallback: number): number {
   return Number.isFinite(parsed) ? clamp(parsed, 0, 100) : fallback;
 }
 
+function readTunedNumber(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? clamp(parsed, min, max) : fallback;
+}
+
 const boot = byId<HTMLDivElement>('boot');
 const bootStart = byId<HTMLButtonElement>('boot-start');
 const bootError = byId<HTMLParagraphElement>('boot-error');
@@ -71,9 +112,29 @@ const volumeOut = byId<HTMLOutputElement>('volume-out');
 const brightnessOut = byId<HTMLOutputElement>('brightness-out');
 const architecture = byId<HTMLSelectElement>('architecture');
 const exhaust = byId<HTMLSelectElement>('exhaust');
+const induction = byId<HTMLSelectElement>('induction');
+const aggressiveness = byId<HTMLInputElement>('aggressiveness');
+const pops = byId<HTMLInputElement>('pops');
+const stututu = byId<HTMLInputElement>('stututu');
+const stututuPitch = byId<HTMLInputElement>('stututuPitch');
+const whistle = byId<HTMLInputElement>('whistle');
+const blow = byId<HTMLInputElement>('blow');
+const aggressivenessOut = byId<HTMLOutputElement>('aggressiveness-out');
+const popsOut = byId<HTMLOutputElement>('pops-out');
+const stututuOut = byId<HTMLOutputElement>('stututu-out');
+const stututuPitchOut = byId<HTMLOutputElement>('stututuPitch-out');
+const whistleOut = byId<HTMLOutputElement>('whistle-out');
+const blowOut = byId<HTMLOutputElement>('blow-out');
+const specGrid = byId<HTMLDivElement>('spec-grid');
+const engineDescription = byId<HTMLParagraphElement>('engine-description');
 const langButtons = document.querySelectorAll<HTMLButtonElement>('[data-lang]');
 
-const physics = new EnginePhysics(I4_ENGINE);
+let currentPreset = I4_ENGINE;
+let currentExhaustId: ExhaustId = currentPreset.exhaust.id;
+let currentInductionId: InductionId = 'na';
+const exhaustTuning = new Map<ExhaustId, ExhaustTuning>();
+const inductionTuning = new Map<InductionId, InductionTuning>();
+const physics = new EnginePhysics(currentPreset);
 const audio = new EngineAudio();
 
 const storedLang = storageGet(STORAGE_LANG);
@@ -91,6 +152,290 @@ let lastThrottleText = '';
 
 function t(key: MessageKey, vars?: Record<string, string | number>): string {
   return translate(lang, key, vars);
+}
+
+function loadTuning(): void {
+  const raw = storageGet(STORAGE_TUNING);
+
+  if (!raw) {
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      exhaust?: Record<string, Partial<ExhaustTuning>>;
+      induction?: Record<string, Partial<InductionTuning>>;
+    };
+
+    for (const preset of EXHAUST_PRESETS) {
+      const entry = parsed.exhaust?.[preset.id];
+
+      if (!entry) {
+        continue;
+      }
+
+      exhaustTuning.set(preset.id, {
+        drive: readTunedNumber(entry.drive, preset.drive, 1, 3),
+        popAmount: readTunedNumber(entry.popAmount, preset.popAmount, 0, 1),
+      });
+    }
+
+    for (const preset of INDUCTION_PRESETS) {
+      const entry = parsed.induction?.[preset.id];
+
+      if (!entry) {
+        continue;
+      }
+
+      inductionTuning.set(preset.id, {
+        turboWhistle: readTunedNumber(
+          entry.turboWhistle,
+          preset.turboWhistle,
+          0,
+          1,
+        ),
+        flutterAmount: readTunedNumber(
+          entry.flutterAmount,
+          preset.flutterAmount,
+          0,
+          1,
+        ),
+        flutterPitch: readTunedNumber(
+          entry.flutterPitch,
+          preset.flutterPitch,
+          0,
+          1,
+        ),
+        blowAmount: readTunedNumber(
+          entry.blowAmount,
+          preset.blowAmount,
+          0,
+          1,
+        ),
+      });
+    }
+  } catch {
+    /* Ignore corrupt tuning data. */
+  }
+}
+
+function persistTuning(): void {
+  storageSet(
+    STORAGE_TUNING,
+    JSON.stringify({
+      exhaust: Object.fromEntries(exhaustTuning),
+      induction: Object.fromEntries(inductionTuning),
+    }),
+  );
+}
+
+function getTunedExhaust(id: ExhaustId): ExhaustDspConfig {
+  const preset = getExhaustPreset(id);
+  const tuning = exhaustTuning.get(preset.id);
+
+  return tuning
+    ? { ...preset, drive: tuning.drive, popAmount: tuning.popAmount }
+    : preset;
+}
+
+function getTunedInduction(id: InductionId): InductionDspConfig {
+  const preset = getInductionPreset(id);
+  const tuning = inductionTuning.get(preset.id);
+
+  return tuning
+    ? {
+        ...preset,
+        turboWhistle: tuning.turboWhistle,
+        flutterAmount: tuning.flutterAmount,
+        flutterPitch: tuning.flutterPitch,
+        blowAmount: tuning.blowAmount,
+      }
+    : preset;
+}
+
+function buildDspConfig() {
+  return toDspConfig(
+    currentPreset,
+    getTunedExhaust(currentExhaustId),
+    getTunedInduction(currentInductionId),
+  );
+}
+
+function syncTuningControls(): void {
+  const exhaustConfig = getTunedExhaust(currentExhaustId);
+  const inductionConfig = getTunedInduction(currentInductionId);
+
+  aggressiveness.value = String(
+    Math.round(clamp((exhaustConfig.drive - 1) / 2, 0, 1) * 100),
+  );
+  pops.value = String(Math.round(clamp(exhaustConfig.popAmount, 0, 1) * 100));
+  stututu.value = String(
+    Math.round(clamp(inductionConfig.flutterAmount, 0, 1) * 100),
+  );
+  stututuPitch.value = String(
+    Math.round(clamp(inductionConfig.flutterPitch, 0, 1) * 100),
+  );
+  whistle.value = String(
+    Math.round(clamp(inductionConfig.turboWhistle, 0, 1) * 100),
+  );
+  blow.value = String(
+    Math.round(clamp(inductionConfig.blowAmount, 0, 1) * 100),
+  );
+  aggressivenessOut.textContent = `${aggressiveness.value}%`;
+  popsOut.textContent = `${pops.value}%`;
+  stututuOut.textContent = `${stututu.value}%`;
+  stututuPitchOut.textContent = `${stututuPitch.value}%`;
+  whistleOut.textContent = `${whistle.value}%`;
+  blowOut.textContent = `${blow.value}%`;
+  stututu.disabled = inductionConfig.induction !== 'turbo';
+  stututuPitch.disabled = inductionConfig.induction !== 'turbo';
+  whistle.disabled = inductionConfig.induction === 'na';
+  blow.disabled = inductionConfig.induction === 'na';
+}
+
+function syncTuning(): void {
+  const drive = 1 + (Number(aggressiveness.value) / 100) * 2;
+  const popAmount = Number(pops.value) / 100;
+  const flutterAmount = Number(stututu.value) / 100;
+  const flutterPitch = Number(stututuPitch.value) / 100;
+  const turboWhistle = Number(whistle.value) / 100;
+  const blowAmount = Number(blow.value) / 100;
+
+  exhaustTuning.set(currentExhaustId, { drive, popAmount });
+  inductionTuning.set(currentInductionId, {
+    turboWhistle,
+    flutterAmount,
+    flutterPitch,
+    blowAmount,
+  });
+  persistTuning();
+  aggressivenessOut.textContent = `${aggressiveness.value}%`;
+  popsOut.textContent = `${pops.value}%`;
+  stututuOut.textContent = `${stututu.value}%`;
+  stututuPitchOut.textContent = `${stututuPitch.value}%`;
+  whistleOut.textContent = `${whistle.value}%`;
+  blowOut.textContent = `${blow.value}%`;
+
+  if (audio.initialized) {
+    audio.setConfig(buildDspConfig());
+  }
+}
+
+function layoutKey(layout: EngineLayout): MessageKey {
+  switch (layout) {
+    case 'v60':
+      return 'layoutV60';
+    case 'v90':
+      return 'layoutV90';
+    case 'flat':
+      return 'layoutFlat';
+    case 'rotary':
+      return 'layoutRotary';
+    default:
+      return 'layoutInline';
+  }
+}
+
+function renderArchitectureOptions(): void {
+  architecture.innerHTML = ENGINE_PRESETS.map(
+    (preset) => `<option value="${preset.id}">${preset.label}</option>`,
+  ).join('');
+  architecture.value = currentPreset.id;
+}
+
+function renderSpecs(): void {
+  const cylinderUnit =
+    currentPreset.layout === 'rotary' ? t('rotorsUnit') : t('cylindersUnit');
+  const cells: Array<[string, string]> = [
+    [
+      t('displacement'),
+      `${formatDecimal(currentPreset.displacementL, lang)} <small>${t('unitL')}</small>`,
+    ],
+    [t('cylinders'), `${currentPreset.cylinders} <small>${cylinderUnit}</small>`],
+    [
+      t('idle'),
+      `${formatNumber(currentPreset.idle, lang)} <small>${t('unitRpm')}</small>`,
+    ],
+    [
+      t('limiter'),
+      `${formatNumber(currentPreset.limiter, lang)} <small>${t('unitRpm')}</small>`,
+    ],
+    [t('layout'), t(layoutKey(currentPreset.layout))],
+    [t('firingOrder'), currentPreset.firingOrder],
+    [
+      t('torque'),
+      `${formatNumber(currentPreset.peakTorqueNm, lang)} <small>${t('unitNm')}</small>`,
+    ],
+    [
+      t('torqueRpm'),
+      `${formatNumber(currentPreset.peakTorqueRpm, lang)} <small>${t('unitRpm')}</small>`,
+    ],
+  ];
+
+  specGrid.innerHTML = cells
+    .map(
+      ([label, value]) =>
+        `<div class="spec"><span>${label}</span><strong>${value}</strong></div>`,
+    )
+    .join('');
+  engineDescription.textContent = [
+    currentPreset.description[lang],
+    getTunedExhaust(currentExhaustId).description[lang],
+    getTunedInduction(currentInductionId).description[lang],
+  ].join(' ');
+}
+
+function syncGaugeUnit(): void {
+  const gaugeUnit = document.getElementById('gauge-unit');
+
+  if (gaugeUnit) {
+    gaugeUnit.textContent = t('gaugeUnit');
+  }
+}
+
+function applyPreset(preset: EnginePreset): void {
+  currentPreset = preset;
+  architecture.value = preset.id;
+  exhaust.value = currentExhaustId;
+  induction.value = currentInductionId;
+  physics.setSpec(preset);
+
+  if (audio.initialized) {
+    audio.setConfig(buildDspConfig());
+  }
+
+  buildGauge(gauge, preset.limiter);
+  syncGaugeUnit();
+  updateGauge(gauge, displayRpm);
+  renderSpecs();
+  syncTuningControls();
+  updateUi(true);
+}
+
+function applyExhaust(exhaustId: string): void {
+  currentExhaustId = getExhaustPreset(exhaustId).id;
+  exhaust.value = currentExhaustId;
+
+  if (audio.initialized) {
+    audio.setConfig(buildDspConfig());
+  }
+
+  renderSpecs();
+  syncTuningControls();
+  updateUi(true);
+}
+
+function applyInduction(inductionId: string): void {
+  currentInductionId = getInductionPreset(inductionId).id;
+  induction.value = currentInductionId;
+
+  if (audio.initialized) {
+    audio.setConfig(buildDspConfig());
+  }
+
+  renderSpecs();
+  syncTuningControls();
+  updateUi(true);
 }
 
 function getState(): RunState {
@@ -140,11 +485,8 @@ function applyLanguage(next: Lang): void {
     }
   });
 
-  const gaugeUnit = document.getElementById('gauge-unit');
-
-  if (gaugeUnit) {
-    gaugeUnit.textContent = t('gaugeUnit');
-  }
+  syncGaugeUnit();
+  renderSpecs();
 
   langButtons.forEach((button) => {
     const active = button.dataset.lang === next;
@@ -244,7 +586,7 @@ async function onBootStart(): Promise<void> {
   bootError.hidden = true;
 
   try {
-    await audio.init(toDspConfig(I4_ENGINE));
+    await audio.init(buildDspConfig());
     audio.setBrightness(brightnessValue);
     await audio.resume();
 
@@ -302,7 +644,9 @@ function tick(dt: number): void {
     audio.setVolume(baseVolume * fade);
   }
 
-  displayRpm += (physics.rpm - displayRpm) * Math.min(1, dt * 12);
+  // The physics integration is already smooth. Do not add a second low-pass
+  // filter here: it was delaying the needle by roughly 80 ms after every input.
+  displayRpm = physics.rpm;
   updateGauge(gauge, displayRpm);
   updateUi();
 }
@@ -328,7 +672,12 @@ function syncBrightness(): void {
   storageSet(STORAGE_BRIGHTNESS, brightness.value);
 }
 
-buildGauge(gauge);
+loadTuning();
+renderArchitectureOptions();
+buildGauge(gauge, currentPreset.limiter);
+exhaust.value = currentExhaustId;
+induction.value = currentInductionId;
+syncTuningControls();
 
 volume.value = String(Math.round(baseVolume * 100));
 brightness.value = String(Math.round(brightnessValue * 100));
@@ -410,6 +759,12 @@ window.addEventListener('blur', releaseThrottle);
 
 volume.addEventListener('input', syncVolume);
 brightness.addEventListener('input', syncBrightness);
+aggressiveness.addEventListener('input', syncTuning);
+pops.addEventListener('input', syncTuning);
+stututu.addEventListener('input', syncTuning);
+stututuPitch.addEventListener('input', syncTuning);
+whistle.addEventListener('input', syncTuning);
+blow.addEventListener('input', syncTuning);
 
 langButtons.forEach((button) => {
   button.addEventListener('click', () => {
@@ -422,15 +777,15 @@ langButtons.forEach((button) => {
 });
 
 architecture.addEventListener('change', () => {
-  if (architecture.value !== 'i4') {
-    architecture.value = 'i4';
-  }
+  applyPreset(getEnginePreset(architecture.value));
 });
 
 exhaust.addEventListener('change', () => {
-  if (exhaust.value !== 'stock') {
-    exhaust.value = 'stock';
-  }
+  applyExhaust(exhaust.value);
+});
+
+induction.addEventListener('change', () => {
+  applyInduction(induction.value);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -464,6 +819,9 @@ if (import.meta.env.DEV) {
       },
       throttle: (value: number): void => {
         physics.setThrottle(value);
+      },
+      preset: (id: string): void => {
+        applyPreset(getEnginePreset(id));
       },
     },
   });

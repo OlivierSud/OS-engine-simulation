@@ -112,11 +112,11 @@ export class EngineAudio {
   }
 
   setRpm(rpm: number): void {
-    this.setParam('rpm', rpm, 0.02, 0, 12000);
+    this.setParam('rpm', rpm, 0.008, 0, 12000);
   }
 
   setThrottle(value: number): void {
-    this.setParam('throttle', value, 0.02, 0, 1);
+    this.setParam('throttle', value, 0.01, 0, 1);
   }
 
   setVolume(value: number): void {

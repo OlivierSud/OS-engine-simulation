@@ -3,20 +3,26 @@
 > Configurateur de moteur thermique avec synthèse sonore procédurale en temps réel,
 > export de boucles parfaites pour jeux vidéo, déployé sur GitHub Pages.
 
-**Statut :** socle et prototype I4 implémentés localement — déploiement à déclencher.
+**Statut :** socle, 13 architectures, 5 échappements et 4 inductions implémentés localement — déploiement à déclencher.
 
 ## Ce qui fonctionne déjà
 
 - Page Vite + TypeScript, bilingue FR/EN, responsive.
 - Compte-tours SVG et régime numérique.
-- Physique moteur I4 : démarreur, ralenti régulé, montée en régime, rupteur, arrêt.
+- Physique moteur : démarreur, ralenti régulé, montée en régime, rupteur, arrêt.
+- 13 architectures : I3, I4, I5, I6, V6 60°, V6 90° odd-fire, V8 cross-plane,
+  V8 flat-plane, V10, V12, boxer 4/6 et rotatif 2 rotors.
+- 5 échappements (stock, sport, cat-back, ligne directe, course) et 4 inductions
+  (atmo, turbo, compresseur, blow-off), sélectionnables séparément et combinables.
+- Brap irrégulier au ralenti sur le bi-rotor.
+- Curseurs de stututu (intensité et pitch), souffle, sifflement, pops et agressivité, mémorisés par type.
 - Synthèse 100 % procédurale dans un `AudioWorklet` : impulsions de combustion,
   filtres d'échappement, saturation, admission, bruit mécanique, pops et stéréo.
 - Accélérateur maintenu à la souris, au tactile, avec `Espace`, `W` ou `↑`.
 - Volume et brillance persistants.
 
-Prochaines phases : export WAV/MP3, rapports, architectures et échappements
-supplémentaires, détaillés dans le [plan d'action](doc/05-plan-action.md).
+Prochaines phases : transmission/rapports, export WAV/MP3, finitions, détaillées
+dans le [plan d'action](doc/05-plan-action.md).
 
 ## Objectif
 
@@ -25,7 +31,7 @@ Permettre de :
 - configurer une architecture moteur (I3, I4, I6, V6, V8, V10, V12, boxer, rotatif) ;
 - entendre le son correspondant en temps réel, sans aucun sample ;
 - tester le ralenti, la montée en régime au neutre, le rupteur et les rapports ;
-- choisir un système d'échappement qui modifie le timbre ;
+- choisir séparément l'échappement et l'induction, qui modifient le timbre ensemble ;
 - exporter une boucle de ralenti en **WAV** (avec points de boucle) ou **MP3** ;
 - utiliser le fichier directement dans Unity, Unreal, Godot, Wwise ou FMOD.
 
@@ -82,7 +88,7 @@ src/
   main.ts                 orchestration UI, clavier, boucle de rendu
   i18n.ts                 dictionnaires FR/EN
   audio/EngineAudio.ts    AudioContext + AudioWorklet
-  config/engines.ts       preset I4 et contrat DSP
+  config/engines.ts       presets architectures + échappements/induction
   physics/EnginePhysics.ts ralenti, couple, rupteur, arrêt
   ui/gauge.ts             compte-tours SVG
   styles.css              charte visuelle responsive

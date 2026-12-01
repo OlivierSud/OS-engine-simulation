@@ -159,6 +159,13 @@ un I4 4 temps, mais avec :
 On le modélise avec la même cadence qu'un I4, mais un pulse plus court, plus de
 distorsion et un filtre passe-bas plus ouvert.
 
+Au ralenti, un bi-rotor à ports larges (bridgeport, half-bridge) prend un rythme
+irrégulier « brap brap » : le recouvrement admission/échappement contaminé par
+les gaz brûlés provoque des ratés et des impulsions fortes/faibles. Le modèle
+applique donc, uniquement près du ralenti et à faible papillon, une modulation
+basse fréquence (environ 5–10 Hz) des impulsions, plus un souffle grave, qui
+disparaît en montant en régime ou en ouvrant les gaz.
+
 ## 4. Acoustique de l'échappement
 
 ### 4.1 Chemin des gaz
@@ -216,14 +223,20 @@ un modèle paramétrique crédible.
 
 | Preset | Passe-bas | Saturation | Corps | Présence | Pops | Description |
 |---|---:|---:|---:|---:|---:|---|
-| **Stock** | 1 200–2 200 Hz | 1,3 | +4 dB | +2 dB | 0,05 | Feutré, civilisé |
-| **Sport** | 3 000–4 000 Hz | 1,8 | +3 dB | +4 dB | 0,20 | Plus libre, médiums présents |
-| **Cat-back** | 3 500 Hz | 1,7 | +3 dB | +3 dB | 0,15 | Intermédiaire |
-| **Ligne directe** | 7 000–9 000 Hz | 2,6 | +1 dB | +6 dB | 0,50 | Brut, très brillant |
+| **Stock** | 1 800 Hz | 1,3 | +4 dB | +2 dB | 0,05 | Feutré, civilisé |
+| **Sport** | 4 200 Hz | 2,2 | +2 dB | +5,5 dB | 0,30 | Plus libre, médiums présents |
+| **Cat-back** | 3 200 Hz | 1,7 | +3 dB | +3 dB | 0,15 | Intermédiaire |
+| **Ligne directe** | 8 000 Hz | 2,6 | +1 dB | +6 dB | 0,50 | Brut, très brillant |
 | **Course** | 6 000 Hz | 2,8 | 0 dB | +7 dB | 0,60 | Extrême, résonances marquées |
-| **Turbo** | 2 500 Hz | 1,4 | +2 dB | +2 dB | 0,10 | Pulses étouffés + sifflement |
-| **Compresseur** | 3 000 Hz | 1,6 | +2 dB | +3 dB | 0,15 | Whine + rugissement d'admission |
-| **Valve active** | dynamique | 1,4–2,4 | +2/+5 | +2/+5 | 0,1–0,4 | Bascule stock → sport |
+
+### 4.4 Presets d'induction
+
+| Preset | Sifflement | Stututu | Pitch stututu | Souffle | Description |
+|---|---:|---:|---:|---:|---|
+| **Atmo** | 0 | 0 | — | 0 | Réponse linéaire, son brut |
+| **Turbo** | 0,85 | 0,80 | 0,50 | 0 | Sifflement tonal + stututu, sans souffle parasite |
+| **Compresseur** | 0,55 | 0 | — | 0,25 | Whine continu + rugissement d'admission |
+| **Blow-off** | 0,60 | 1,00 | 0,55 | 0 | Turbo avec stututu renforcé |
 
 ## 5. Autres sources sonores
 
@@ -252,9 +265,18 @@ f_blade = (RPM_turbo / 60) × nombre_d_aubes
 - À 100 000–200 000 tr/min avec 8–12 aubes, la fréquence est souvent
   ultrasonique ; le sifflement audible vient aussi de la résonance du conduit et
   du surge.
-- Modéliser : une tonalité à bande étroite 3–8 kHz, un bruit filtré, et une
-  dynamique de **spool** (montée en régime du turbo avec retard).
-- Le turbo **étouffe** les pulses d'échappement en amont et ajoute un souffle.
+- Modéliser : une tonalité à bande étroite 3–8 kHz, un bruit filtré séparé, et
+  une dynamique de **spool** (montée en régime du turbo avec retard).
+- Le turbo **étouffe** les pulses d'échappement en amont et ajoute un sifflement.
+- Le souffle large bande est coupé par défaut sur Turbo et Blow-off pour éviter
+  le bruit d'air pendant l'accélération. Le curseur **Souffle** permet de le
+  réintroduire si on le souhaite.
+- Au lever de pied après charge, la surpression remonte dans le compresseur :
+  c'est le **compressor surge**, entendu comme un « stututu » de pulsations
+  rapides (4–12 Hz selon le curseur **Pitch stututu**). Il n'apparaît que si le
+  turbo était en charge, et pas à chaque lever de pied. Une blow-off valve
+  classique fait plutôt un « pshh » ; le preset Blow-off exagère volontairement
+  le stututu, avec un déclenchement aléatoire et un temps de recharge.
 
 ### 5.4 Compresseur volumétrique
 

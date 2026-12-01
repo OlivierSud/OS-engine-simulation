@@ -121,39 +121,43 @@
 
 | ID | Tâche | P | Taille | Statut |
 |---|---|---|---|---|
-| DSP-20 | Modèle générique offsets/bancs | P0 | M | TODO |
-| DSP-21 | I3 | P0 | S | TODO |
-| DSP-22 | I6 | P0 | S | TODO |
-| DSP-23 | V6 60° | P0 | S | TODO |
-| DSP-24 | V6 90° odd-fire | P1 | M | TODO |
-| DSP-25 | V8 cross-plane | P0 | M | TODO |
-| DSP-26 | V8 flat-plane | P0 | M | TODO |
-| DSP-27 | V10 | P0 | M | TODO |
-| DSP-28 | V12 | P0 | M | TODO |
-| DSP-29 | Boxer 4 | P0 | M | TODO |
-| DSP-30 | Boxer 6 | P1 | M | TODO |
-| DSP-31 | Rotatif 2 rotors | P1 | M | TODO |
-| UI-20 | Sélecteur complet + fiches | P0 | M | TODO |
-| UI-21 | Presets | P0 | M | TODO |
-| QA-20 | Tests spectraux par architecture | P0 | M | TODO |
+| DSP-20 | Modèle générique offsets/bancs | P0 | M | DONE |
+| DSP-21 | I3 | P0 | S | DONE |
+| DSP-22 | I6 | P0 | S | DONE |
+| DSP-23 | V6 60° | P0 | S | DONE |
+| DSP-24 | V6 90° odd-fire | P1 | M | DONE |
+| DSP-25 | V8 cross-plane | P0 | M | DONE |
+| DSP-26 | V8 flat-plane | P0 | M | DONE |
+| DSP-27 | V10 | P0 | M | DONE |
+| DSP-28 | V12 | P0 | M | DONE |
+| DSP-29 | Boxer 4 | P0 | M | DONE |
+| DSP-30 | Boxer 6 | P1 | M | DONE |
+| DSP-31 | Rotatif 2 rotors | P1 | M | DONE |
+| DSP-32 | Brap rotatif au ralenti | P1 | S | DONE |
+| UI-20 | Sélecteur complet + fiches | P0 | M | DONE |
+| UI-21 | Presets | P0 | M | DONE |
+| QA-20 | Tests spectraux par architecture | P0 | M | PARTIEL |
 
 ## 6. Sprint 3 — Échappements
 
 | ID | Tâche | P | Taille | Statut |
 |---|---|---|---|---|
-| DSP-40 | Preset stock | P0 | S | TODO |
-| DSP-41 | Preset sport | P0 | S | TODO |
-| DSP-42 | Preset cat-back | P1 | S | TODO |
-| DSP-43 | Preset ligne directe | P0 | S | TODO |
-| DSP-44 | Preset course | P1 | S | TODO |
-| DSP-45 | Turbo + spool + whistle | P0 | M | TODO |
-| DSP-46 | Compresseur + whine | P1 | M | TODO |
-| DSP-47 | Valve active | P2 | M | TODO |
-| DSP-48 | Collecteur égal/inégal | P1 | M | TODO |
-| DSP-49 | X-pipe / H-pipe | P1 | S | TODO |
-| DSP-50 | Pops / crackles | P1 | S | TODO |
-| UI-30 | Sélecteur + descriptions | P0 | M | TODO |
-| QA-30 | Tests A/B + spectres | P0 | M | TODO |
+| DSP-40 | Preset stock | P0 | S | DONE |
+| DSP-41 | Preset sport | P0 | S | DONE |
+| DSP-42 | Preset cat-back | P1 | S | DONE |
+| DSP-43 | Preset ligne directe | P0 | S | DONE |
+| DSP-44 | Preset course | P1 | S | DONE |
+| DSP-45 | Turbo + spool + whistle | P0 | M | DONE |
+| DSP-46 | Compresseur + whine | P1 | M | DONE |
+| DSP-47 | Blow-off / stututu | P2 | M | DONE |
+| DSP-48 | Collecteur égal/inégal | P1 | M | DONE |
+| DSP-49 | X-pipe / H-pipe | P1 | S | DONE |
+| DSP-50 | Pops / crackles | P1 | S | DONE |
+| DSP-51 | Séparation échappement / induction | P0 | M | DONE |
+| UI-30 | Sélecteur + descriptions | P0 | M | DONE |
+| UI-31 | Curseurs par échappement / induction | P1 | S | DONE |
+| QA-30 | Tests A/B + spectres | P0 | M | PARTIEL |
+| QA-31 | Validation stututu / brap à l'écoute | P1 | S | PARTIEL |
 
 ## 7. Sprint 4 — Transmission
 

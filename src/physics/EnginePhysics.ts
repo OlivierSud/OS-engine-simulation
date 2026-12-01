@@ -28,7 +28,15 @@ export class EnginePhysics {
   private cutTimer = 0;
   private accumulator = 0;
 
-  constructor(public readonly spec: EngineSpec) {}
+  constructor(public spec: EngineSpec) {}
+
+  setSpec(spec: EngineSpec): void {
+    this.spec = spec;
+
+    if (this.rpm > spec.limiter) {
+      this.rpm = spec.limiter;
+    }
+  }
 
   get limiterActive(): boolean {
     return this.running && (this.rpm >= this.spec.softLimiter || this.cutTimer > 0);
@@ -72,7 +80,10 @@ export class EnginePhysics {
 
   private step(h: number): void {
     const target = this.running ? this.throttleTarget : 0;
-    const rate = target > this.throttle ? 4.5 : 9;
+    // A real throttle body opens in well under 100 ms. Keeping this fast is
+    // important: a slow ramp here reads as input latency in both the gauge and
+    // the sound, before the engine inertia has even had a chance to respond.
+    const rate = target > this.throttle ? 14 : 16;
     const maxDelta = rate * h;
     this.throttle += clamp(target - this.throttle, -maxDelta, maxDelta);
 

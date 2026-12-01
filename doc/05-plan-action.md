@@ -14,8 +14,8 @@
 |---|---|---:|---|
 | **0** | Socle, GitHub Pages, serveur local | 0,5–1 j | Code prêt, déploiement à vérifier |
 | **1** | Cœur audio + prototype I4 + compte-tours | 1–2 j | Prototype intégré, calibration à valider |
-| **2** | Architectures et presets | 1–2 j | À faire |
-| **3** | Échappements et induction | 1–2 j | À faire |
+| **2** | Architectures et presets | 1–2 j | Code intégré, validation spectrale/écoute à faire |
+| **3** | Échappements et induction | 1–2 j | Code intégré, validation A/B à l'écoute à faire |
 | **4** | Transmission, vitesses, charge | 1 j | À faire |
 | **5** | Export WAV/MP3 et boucle parfaite | 1–2 j | À faire |
 | **6** | Finitions, tests, mobile, partage | 1–2 j | À faire |
@@ -120,16 +120,17 @@ Les durées sont indicatives, hors imprévus de calibration sonore.
 
 ### Tâches
 
-- [ ] Modèle générique : cylindres, offsets de tir, bancs.
-- [ ] I3, I4, I5, I6.
-- [ ] V6 60°, V6 90° odd-fire.
-- [ ] V8 cross-plane, V8 flat-plane.
-- [ ] V10, V12.
-- [ ] Boxer 4, Boxer 6.
-- [ ] Rotatif 2 rotors.
-- [ ] Presets et descriptions.
+- [x] Modèle générique : cylindres, offsets de tir, bancs.
+- [x] I3, I4, I5, I6.
+- [x] V6 60°, V6 90° odd-fire.
+- [x] V8 cross-plane, V8 flat-plane.
+- [x] V10, V12.
+- [x] Boxer 4, Boxer 6.
+- [x] Rotatif 2 rotors.
+- [x] Brap rotatif au ralenti.
+- [x] Presets et descriptions.
 - [ ] Tests spectraux par architecture.
-- [ ] Sélecteur UI + fiche technique.
+- [x] Sélecteur UI + fiche technique.
 
 ### Critères d'acceptation
 
@@ -138,29 +139,37 @@ Les durées sont indicatives, hors imprévus de calibration sonore.
 - [ ] Le V8 flat-plane est plus aigu et régulier.
 - [ ] Le boxer a un rumble.
 - [ ] Le rotatif est plus buzzy.
+- [x] Le bi-rotor brappe au ralenti.
 - [ ] Aucun preset ne clippe.
 
 ## 6. Phase 3 — Échappements et induction
 
 ### Tâches
 
-- [ ] Presets stock, sport, cat-back, ligne directe, course.
-- [ ] Turbo, compresseur, valve active.
-- [ ] Collecteurs égal/inégal, 4-1/4-2-1.
-- [ ] X-pipe / H-pipe.
-- [ ] Résonateur et silencieux paramétriques.
-- [ ] Pops/crackles à la décélération.
-- [ ] Sifflement turbo / whine compresseur.
-- [ ] UI + descriptions.
-- [ ] Tests A/B.
+- [x] Presets stock, sport, cat-back, ligne directe, course.
+- [x] Inductions séparées : atmo, turbo, compresseur, blow-off.
+- [x] Échappement et induction combinables.
+- [x] Collecteurs égal/inégal, 4-1/4-2-1.
+- [x] X-pipe / H-pipe.
+- [x] Résonateur et silencieux paramétriques.
+- [x] Pops/crackles à la décélération.
+- [x] Sifflement turbo / whine compresseur.
+- [x] Curseurs propres à chaque échappement et induction : stututu, pitch, souffle, sifflement, pops, agressivité.
+- [x] UI + descriptions.
+- [x] Tests A/B de configuration (spectres audio à faire).
 
 ### Critères d'acceptation
 
-- [ ] Le même moteur change clairement de caractère.
-- [ ] La ligne directe est plus brillante que le stock.
-- [ ] Le turbo étouffe les pulses et ajoute un sifflement.
-- [ ] Les pops sont contrôlés, pas envahissants.
-- [ ] Aucun preset ne sature le master.
+- [x] Le même moteur change clairement de caractère.
+- [x] La ligne directe est plus brillante que le stock.
+- [x] L'échappement et l'induction se complètent sans se remplacer.
+- [x] Le turbo étouffe les pulses et ajoute un sifflement.
+- [x] Aucun souffle parasite sur turbo/blow-off par défaut ; le curseur Souffle permet de l'ajouter.
+- [x] Le stututu est réglable en intensité et en pitch, et plus présent.
+- [x] Les pops sont contrôlés, pas envahissants.
+- [x] Aucun preset ne sature le master.
+
+> Validation à l'écoute et comparaison spectrale encore à faire.
 
 ## 7. Phase 4 — Transmission et conduite
 

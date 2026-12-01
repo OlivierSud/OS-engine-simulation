@@ -71,12 +71,12 @@
 
 | ID | Exigence | Priorité | Critère d'acceptation |
 |---|---|---|---|
-| F-25 | Choisir un système : stock, sport, cat-back, ligne directe, course, turbo, compresseur, valve active | Must | Chaque choix change le timbre de façon nette |
+| F-25 | Choisir séparément l'échappement (stock, sport, cat-back, ligne directe, course) et l'induction (atmo, turbo, compresseur, blow-off) | Must | Les deux effets se combinent sans se remplacer |
 | F-26 | Choisir le collecteur : égal / inégal, 4-2-1 / 4-1 | Should | Le rumble boxer et le burble V8 sont affectés |
 | F-27 | Choisir X-pipe / H-pipe | Should | Le mélange des bancs est audible |
 | F-28 | Afficher une description courte du système | Should | L'utilisateur comprend l'effet |
 | F-29 | Pops et crackles à la décélération | Should | Présents sur les échappements sport/course |
-| F-30 | Sifflement turbo / compresseur | Should | Audible selon l'admission choisie |
+| F-30 | Sifflement turbo / compresseur, stututu et souffle | Should | Audibles selon l'induction choisie, réglables au curseur (intensité, pitch, souffle) |
 
 ### 3.5 Enregistrement et export
 
@@ -195,9 +195,8 @@ interface EngineConfig {
 }
 
 interface ExhaustConfig {
-  id: string;
+  id: 'stock' | 'sport' | 'catback' | 'straight' | 'race';
   name: { fr: string; en: string };
-  type: 'stock' | 'sport' | 'catback' | 'straight' | 'race' | 'turbo' | 'supercharged' | 'valve';
   lowpassHz: number;
   drive: number;
   bodyGainDb: number;
@@ -208,9 +207,14 @@ interface ExhaustConfig {
   cat: boolean;
   resonator: boolean;
   muffler: boolean;
-  valve: boolean;
   popAmount: number;            // 0..1
+}
+
+interface InductionConfig {
+  id: 'na' | 'turbo' | 'supercharged' | 'blowoff';
+  induction: 'na' | 'turbo' | 'supercharged';
   turboWhistle: number;         // 0..1
+  flutterAmount: number;        // 0..1
 }
 
 interface DrivetrainConfig {
