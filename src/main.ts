@@ -137,12 +137,15 @@ const stututu = byId<HTMLInputElement>('stututu');
 const stututuPitch = byId<HTMLInputElement>('stututuPitch');
 const whistle = byId<HTMLInputElement>('whistle');
 const blow = byId<HTMLInputElement>('blow');
+const brapRateField = byId<HTMLLabelElement>('brap-rate-field');
+const brapRateInput = byId<HTMLInputElement>('brapRate');
 const aggressivenessOut = byId<HTMLOutputElement>('aggressiveness-out');
 const popsOut = byId<HTMLOutputElement>('pops-out');
 const stututuOut = byId<HTMLOutputElement>('stututu-out');
 const stututuPitchOut = byId<HTMLOutputElement>('stututuPitch-out');
 const whistleOut = byId<HTMLOutputElement>('whistle-out');
 const blowOut = byId<HTMLOutputElement>('blow-out');
+const brapRateOut = byId<HTMLOutputElement>('brapRate-out');
 const specGrid = byId<HTMLDivElement>('spec-grid');
 const engineDescription = byId<HTMLParagraphElement>('engine-description');
 const exportRpmInput = byId<HTMLInputElement>('export-rpm');
@@ -174,6 +177,7 @@ let currentExhaustId: ExhaustId = currentPreset.exhaust.id;
 let currentInductionId: InductionId = 'na';
 const exhaustTuning = new Map<ExhaustId, ExhaustTuning>();
 const inductionTuning = new Map<InductionId, InductionTuning>();
+let rotaryBrapRate = 0.36;
 const physics = new EnginePhysics(currentPreset);
 const audio = new EngineAudio();
 const loopPreview = new LoopPreview();
@@ -214,7 +218,12 @@ function loadTuning(): void {
     const parsed = JSON.parse(raw) as {
       exhaust?: Record<string, Partial<ExhaustTuning>>;
       induction?: Record<string, Partial<InductionTuning>>;
+      brapRate?: number;
     };
+
+    if (typeof parsed.brapRate === 'number') {
+      rotaryBrapRate = readTunedNumber(parsed.brapRate, 0.36, 0, 1);
+    }
 
     for (const preset of EXHAUST_PRESETS) {
       const entry = parsed.exhaust?.[preset.id];
@@ -274,6 +283,7 @@ function persistTuning(): void {
     JSON.stringify({
       exhaust: Object.fromEntries(exhaustTuning),
       induction: Object.fromEntries(inductionTuning),
+      brapRate: rotaryBrapRate,
     }),
   );
 }
@@ -304,15 +314,23 @@ function getTunedInduction(id: InductionId): InductionDspConfig {
 
 function buildDspConfig() {
   return toDspConfig(
-    currentPreset,
+    currentPreset.idleBrap > 0
+      ? { ...currentPreset, brapRate: rotaryBrapRate }
+      : currentPreset,
     getTunedExhaust(currentExhaustId),
     getTunedInduction(currentInductionId),
   );
 }
 
+function formatBrapHz(normalized: number): string {
+  const hz = 2 + 7 * clamp(normalized, 0, 1);
+  return `${hz.toFixed(1)} Hz`;
+}
+
 function syncTuningControls(): void {
   const exhaustConfig = getTunedExhaust(currentExhaustId);
   const inductionConfig = getTunedInduction(currentInductionId);
+  const isRotary = currentPreset.idleBrap > 0;
 
   aggressiveness.value = String(
     Math.round(clamp((exhaustConfig.drive - 1) / 2, 0, 1) * 100),
@@ -330,12 +348,16 @@ function syncTuningControls(): void {
   blow.value = String(
     Math.round(clamp(inductionConfig.blowAmount, 0, 1) * 100),
   );
+  brapRateInput.value = String(Math.round(clamp(rotaryBrapRate, 0, 1) * 100));
   aggressivenessOut.textContent = `${aggressiveness.value}%`;
   popsOut.textContent = `${pops.value}%`;
   stututuOut.textContent = `${stututu.value}%`;
   stututuPitchOut.textContent = `${stututuPitch.value}%`;
   whistleOut.textContent = `${whistle.value}%`;
   blowOut.textContent = `${blow.value}%`;
+  brapRateOut.textContent = formatBrapHz(rotaryBrapRate);
+  brapRateField.hidden = !isRotary;
+  brapRateInput.disabled = !isRotary;
   stututu.disabled = inductionConfig.induction !== 'turbo';
   stututuPitch.disabled = inductionConfig.induction !== 'turbo';
   whistle.disabled = inductionConfig.induction === 'na';
@@ -349,6 +371,9 @@ function syncTuning(): void {
   const flutterPitch = Number(stututuPitch.value) / 100;
   const turboWhistle = Number(whistle.value) / 100;
   const blowAmount = Number(blow.value) / 100;
+  if (currentPreset.idleBrap > 0) {
+    rotaryBrapRate = clamp(Number(brapRateInput.value) / 100, 0, 1);
+  }
 
   exhaustTuning.set(currentExhaustId, { drive, popAmount });
   inductionTuning.set(currentInductionId, {
@@ -364,6 +389,7 @@ function syncTuning(): void {
   stututuPitchOut.textContent = `${stututuPitch.value}%`;
   whistleOut.textContent = `${whistle.value}%`;
   blowOut.textContent = `${blow.value}%`;
+  brapRateOut.textContent = formatBrapHz(rotaryBrapRate);
 
   if (audio.initialized) {
     audio.setConfig(buildDspConfig());
@@ -1064,7 +1090,10 @@ function onDownloadMp3(): void {
 
 function onDownloadJson(): void {
   const profile = buildVehicleProfile({
-    preset: currentPreset,
+    preset:
+      currentPreset.idleBrap > 0
+        ? { ...currentPreset, brapRate: rotaryBrapRate }
+        : currentPreset,
     exhaust: getTunedExhaust(currentExhaustId),
     induction: getTunedInduction(currentInductionId),
     volume: baseVolume,
@@ -1332,6 +1361,7 @@ stututu.addEventListener('input', syncTuning);
 stututuPitch.addEventListener('input', syncTuning);
 whistle.addEventListener('input', syncTuning);
 blow.addEventListener('input', syncTuning);
+brapRateInput.addEventListener('input', syncTuning);
 
 langButtons.forEach((button) => {
   button.addEventListener('click', () => {

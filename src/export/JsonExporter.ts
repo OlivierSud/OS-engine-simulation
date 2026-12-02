@@ -41,6 +41,8 @@ export interface VehicleAudioProfile {
     pulseSharpness: number;
     pulseTone: number;
     idleBrap: number;
+    brapRate: number;
+    rotorWhine: number;
   };
   physics: {
     idle: number;
@@ -113,6 +115,8 @@ export function buildVehicleProfile(
       pulseSharpness: preset.pulseSharpness,
       pulseTone: preset.pulseTone,
       idleBrap: preset.idleBrap,
+      brapRate: preset.brapRate ?? 0.4,
+      rotorWhine: preset.rotorWhine ?? 0,
     },
     physics: {
       idle: preset.idle,

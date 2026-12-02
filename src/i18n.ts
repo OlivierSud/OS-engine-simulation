@@ -68,6 +68,7 @@ export const messages = {
     whistle: 'Sifflement',
     pops: 'Pops',
     aggressiveness: 'Agressivité',
+    brapRate: 'Fréquence brap',
     audioHint:
       "Synthèse par impulsions de combustion, filtres d'échappement et saturation. Aucun échantillon audio n'est chargé.",
     shortcutThrottle: 'Gaz',
@@ -186,6 +187,7 @@ export const messages = {
     whistle: 'Whistle',
     pops: 'Pops',
     aggressiveness: 'Aggressiveness',
+    brapRate: 'Brap rate',
     audioHint:
       'Combustion pulses, exhaust filters and saturation. No audio samples are loaded.',
     shortcutThrottle: 'Throttle',

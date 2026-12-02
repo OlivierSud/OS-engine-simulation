@@ -237,20 +237,74 @@ describe('EngineProcessor DSP — spectral & A/B validation', () => {
     expect(boxerSubRatio).toBeGreaterThan(i4SubRatio * 1.5);
   });
 
-  it('produces idle brap amplitude modulation on Rotary 2-rotor', () => {
-    const proc = createProcessor(toDspConfig(ROTARY2_ENGINE, getExhaustPreset('sport')));
-    renderBlocks(proc, 0.2, { rpm: 900, throttle: 0 });
-    const audio = renderBlocks(proc, 0.9, { rpm: 900, throttle: 0 });
+  it('produces rough brap-pause idle without pops or rotor whine, with adjustable brap rate on Rotary 2-rotor', () => {
+    const slowProc = createProcessor({
+      ...toDspConfig(ROTARY2_ENGINE, getExhaustPreset('sport')),
+      brapRate: 0,
+    });
+    const fastProc = createProcessor({
+      ...toDspConfig(ROTARY2_ENGINE, getExhaustPreset('sport')),
+      brapRate: 1,
+    });
 
-    const chunkFrames = Math.floor(SAMPLE_RATE * 0.04);
-    const chunkRms: number[] = [];
-    for (let offset = 0; offset + chunkFrames <= audio.length; offset += chunkFrames) {
-      chunkRms.push(rms(audio.subarray(offset, offset + chunkFrames)));
-    }
+    renderBlocks(slowProc, 0.2, { rpm: 900, throttle: 0 });
+    renderBlocks(fastProc, 0.2, { rpm: 900, throttle: 0 });
 
-    const minRms = Math.min(...chunkRms);
-    const maxRms = Math.max(...chunkRms);
-    expect(maxRms).toBeGreaterThan(minRms * 1.35);
+    const slowAudio = renderBlocks(slowProc, 1.5, { rpm: 900, throttle: 0 });
+    const fastAudio = renderBlocks(fastProc, 1.5, { rpm: 900, throttle: 0 });
+
+    const chunkFrames = Math.floor(SAMPLE_RATE * 0.02);
+    const computeChunkRms = (buf: Float32Array): number[] => {
+      const raw: number[] = [];
+      for (let offset = 0; offset + chunkFrames <= buf.length; offset += chunkFrames) {
+        raw.push(rms(buf.subarray(offset, offset + chunkFrames)));
+      }
+      // 3-chunk moving average (~60 ms envelope) tracks brap-pause bursts rather than 30 Hz cylinder pulses
+      return raw.map((_, idx) => {
+        const a = raw[Math.max(0, idx - 1)];
+        const b = raw[idx];
+        const c = raw[Math.min(raw.length - 1, idx + 1)];
+        return (a + b + c) / 3;
+      });
+    };
+
+    const slowRms = computeChunkRms(slowAudio);
+    const fastRms = computeChunkRms(fastAudio);
+
+    expect(Math.max(...slowRms)).toBeGreaterThan(Math.min(...slowRms) * 2.0);
+    expect(Math.max(...fastRms)).toBeGreaterThan(Math.min(...fastRms) * 1.6);
+
+    // Count rising brap bursts across midpoint RMS: faster brapRate produces more bursts
+    const countBursts = (values: number[]): number => {
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const mid = min + (max - min) * 0.5;
+      let bursts = 0;
+      let active = false;
+      for (const v of values) {
+        if (!active && v > mid * 1.1) {
+          bursts += 1;
+          active = true;
+        } else if (active && v < mid * 0.9) {
+          active = false;
+        }
+      }
+      return bursts;
+    };
+
+    expect(countBursts(fastRms)).toBeGreaterThan(countBursts(slowRms));
+
+    // Accelerating (higher RPM + throttle) increases brap cadence smoothly before merging
+    const accelProc = createProcessor({
+      ...toDspConfig(ROTARY2_ENGINE, getExhaustPreset('sport')),
+      brapRate: 0,
+    });
+    renderBlocks(accelProc, 0.2, { rpm: 1450, throttle: 0.45 });
+    const accelAudio = renderBlocks(accelProc, 1.5, { rpm: 1450, throttle: 0.45 });
+    const accelRms = computeChunkRms(accelAudio);
+    expect(countBursts(accelRms)).toBeGreaterThan(countBursts(slowRms));
+
+    expect(ROTARY2_ENGINE.rotorWhine).toBe(0);
   });
 
   it('makes straight-pipe exhaust brighter than stock exhaust', () => {

@@ -133,6 +133,7 @@ const DEFAULT_CONFIG = {
   pulseSharpness: 1,
   pulseTone: 1,
   idleBrap: 0,
+  rotorWhine: 0,
   idle: 850,
   limiter: 6800,
   softLimiter: 6600,
@@ -214,6 +215,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       whistle: new Biquad(),
       flutter: new Biquad(),
       brap: new Biquad(),
+      gargle: new Biquad(),
       pop: new Biquad(),
     };
 
@@ -228,11 +230,24 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.boostArmed = false;
     this.superchargerPhase = 0;
     this.turboTonePhase = 0;
+    this.rotorWhinePhase = 0;
     this.brapPhase = 0;
     this.brapSlowPhase = 0;
+    this.brapSubPhase = 0;
+    this.gargleEnv = 0;
+    this.brapRebound = 0;
+    this.brapAccent = 1;
+    this.brapRateJitter = 1;
+    this.burbleEnv = 0;
+    this.burbleTime = 0;
+    this.burbleFreqSpan = 160;
+    this.burbleWait = 0.09;
+    this.burbleBurstLeft = 0;
     this.stereoBuffer = new Float32Array(24);
     this.stereoIndex = 0;
     this.cylinderTrim = [1, 1, 1, 1];
+    this.fireGain = [1, 1, 1, 1];
+    this.fireDelayJitter = [0, 0, 0, 0];
 
     const initialConfig =
       options && options.processorOptions && options.processorOptions.config;
@@ -281,6 +296,16 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.lopePhase = 0;
       this.brapPhase = 0;
       this.brapSlowPhase = 0;
+      this.brapSubPhase = 0;
+      this.gargleEnv = 0;
+      this.brapRebound = 0;
+      this.brapAccent = 1;
+      this.brapRateJitter = 1;
+      this.burbleEnv = 0;
+      this.burbleTime = 0;
+      this.burbleFreqSpan = 160;
+      this.burbleWait = 0.09;
+      this.burbleBurstLeft = 0;
       this.turboSpin = 0;
       this.flutterEnv = 0;
       this.flutterPhase = 0;
@@ -291,6 +316,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.limiterPhase = 0;
       this.superchargerPhase = 0;
       this.turboTonePhase = 0;
+      this.rotorWhinePhase = 0;
       this.stereoBuffer.fill(0);
       this.stereoIndex = 0;
       Object.values(this.filters).forEach((filter) => filter.reset());
@@ -315,6 +341,14 @@ class EngineProcessor extends AudioWorkletProcessor {
     }
 
     const count = this.config.firingOffsets.length;
+
+    if (this.fireGain.length !== count) {
+      this.fireGain = new Array(count).fill(1);
+      this.fireDelayJitter = new Array(count).fill(0);
+    } else if (typeof config.initialRpm === 'number') {
+      this.fireGain.fill(1);
+      this.fireDelayJitter.fill(0);
+    }
 
     if (hasSeed) {
       this.cylinderTrim = new Array(count)
@@ -367,6 +401,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     const turboWhistle = exhaust.turboWhistle ?? 0;
     const popAmount = exhaust.popAmount ?? 0;
     const idleBrap = config.idleBrap ?? 0;
+    const brapRateNorm = clamp(config.brapRate ?? 0.4, 0, 1);
+    const rotorWhine = config.rotorWhine ?? 0;
     const flutterAmount = exhaust.flutterAmount ?? 0;
     const flutterPitch = clamp(exhaust.flutterPitch ?? 0.5, 0, 1);
     const blowAmount = clamp(exhaust.blowAmount ?? 0, 0, 1);
@@ -409,7 +445,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     const flutterGain = clamp(Math.sqrt(1800 / flutterFreq), 0.7, 1.7);
     this.filters.whistle.bandpass(fs, whistleFrequency, 2.2);
     this.filters.flutter.bandpass(fs, flutterFreq, flutterQ);
-    this.filters.brap.bandpass(fs, 220, 1.0);
+    this.filters.brap.bandpass(fs, 340, 1.35);
+    this.filters.gargle.bandpass(fs, 165, 1.4);
     this.filters.pop.bandpass(fs, 950, 0.85);
 
     const volume = volumeParam[0];
@@ -465,28 +502,53 @@ class EngineProcessor extends AudioWorkletProcessor {
       }
 
       this.flutterCooldown = Math.max(0, this.flutterCooldown - 1 / fs);
+      const rpmProgress = clamp((rpm - config.idle) / 2200, 0, 1);
+      const rpmFade = 1 - rpmProgress * rpmProgress * (3 - 2 * rpmProgress);
       const brapWindow =
-        idleBrap *
-        (1 - clamp((rpm - config.idle) / 1200, 0, 1)) *
-        (1 - clamp(throttle / 0.2, 0, 1));
+        idleBrap * rpmFade * (1 - 0.35 * clamp(throttle, 0, 1));
       let brapGate = 0;
 
       if (brapWindow > 0.001) {
-        this.brapSlowPhase += (TWO_PI * 0.31) / fs;
+        this.brapSlowPhase += (TWO_PI * 0.35) / fs;
         if (this.brapSlowPhase >= TWO_PI) {
           this.brapSlowPhase -= TWO_PI;
         }
 
-        this.brapPhase +=
-          (7.5 + 2.5 * Math.sin(this.brapSlowPhase)) / fs;
+        const baseBrapHz = 2.0 + 7.0 * brapRateNorm;
+        const accelBoost =
+          1 + 2.6 * rpmProgress + 0.65 * clamp(throttle, 0, 1);
+        const brapHz =
+          baseBrapHz *
+          accelBoost *
+          this.brapRateJitter *
+          (1 + 0.08 * Math.sin(this.brapSlowPhase));
+        this.brapPhase += brapHz / fs;
         if (this.brapPhase >= 1) {
           this.brapPhase -= 1;
+          const r1 = 0.5 * (this.random() + 1);
+          const r2 = 0.5 * (this.random() + 1);
+          this.brapAccent = 0.78 + 0.42 * r1;
+          this.brapRateJitter = 0.87 + 0.28 * r2;
         }
 
-        brapGate = Math.pow(
-          Math.max(0, Math.sin(TWO_PI * this.brapPhase)),
-          2.5,
+        // First speed up the brap-pause cadence, then widen duty smoothly into continuous snarl
+        const duty = clamp(
+          0.35 + 0.65 * Math.pow(rpmProgress, 1.55),
+          0.35,
+          1,
         );
+        if (duty >= 0.99) {
+          brapGate = 1;
+        } else if (this.brapPhase < duty) {
+          const u = this.brapPhase / duty;
+          // Fast attack, rapid multi-pulse burst plateau, crisp release into a deep overlap pause
+          const rise = clamp(u / 0.12, 0, 1);
+          const fall = clamp((1 - u) / 0.18, 0, 1);
+          const env =
+            0.5 * (1 - Math.cos(Math.PI * rise)) *
+            0.5 * (1 - Math.cos(Math.PI * fall));
+          brapGate = env * this.brapAccent;
+        }
       }
 
       const omega = (rpm * TWO_PI) / 60;
@@ -507,6 +569,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         const bodyTone = 78 * (0.8 + 0.2 * (config.pulseTone ?? 1));
         const tauFast = (0.0015 + 0.0019 * (1 - throttle)) * sharpness;
         const tauSlow = (0.008 + 0.009 * (1 - throttle)) * sharpness;
+        const fastNoiseMix = 0.34 * (1 - 0.85 * brapWindow);
 
         for (let c = 0; c < offsets.length; c += 1) {
           let delta = this.crankPhase - offsets[c];
@@ -529,13 +592,28 @@ class EngineProcessor extends AudioWorkletProcessor {
 
           const pulse =
             envelopeFast *
-              (0.52 * Math.sin(TWO_PI * tone * time) + 0.34 * noise) +
+              (0.52 * Math.sin(TWO_PI * tone * time) + fastNoiseMix * noise) +
             envelopeSlow * 0.72 * Math.sin(TWO_PI * bodyTone * time);
+
+          // Tailpipe "blup" resonance: downward-sweeping pressure pulse with warm pipe harmonics, no white-noise static
+          const blupPhi =
+            TWO_PI * (76 * time + (135 / 32) * (1 - Math.exp(-time * 32)));
+          const rawRotaryBlup =
+            0.68 * Math.sin(blupPhi) +
+            0.34 * Math.sin(2 * blupPhi) +
+            0.14 * Math.sin(3 * blupPhi);
+          const brapRotaryPulse =
+            brapWindow > 0.01
+              ? Math.exp(-time / (tauSlow * 0.95)) *
+                brapWindow *
+                Math.tanh(rawRotaryBlup * 1.55) *
+                0.86
+              : 0;
 
           const bankGain =
             (config.bankGains[bank] ?? 1) * (1 - crossBank) +
             (config.bankGains[otherBank] ?? 1) * crossBank;
-          pulses += pulse * this.cylinderTrim[c] * bankGain;
+          pulses += (pulse + brapRotaryPulse) * this.cylinderTrim[c] * bankGain;
         }
 
         const firingFrequency = (rpm / 120) * offsets.length;
@@ -553,12 +631,65 @@ class EngineProcessor extends AudioWorkletProcessor {
       }
 
       if (brapWindow > 0.001) {
-        pulses *= 1 - brapWindow * 0.5 * brapGate;
+        this.brapSubPhase += (TWO_PI * (64 + 34 * brapGate)) / fs;
+        if (this.brapSubPhase >= TWO_PI) {
+          this.brapSubPhase -= TWO_PI;
+        }
+
+        // Rhythmic, syncopated soft tailpipe "blup-pop" burble (never metronomic or harsh white noise)
+        this.burbleWait -= 1 / fs;
+        if (this.burbleWait <= 0) {
+          const rPitch = 0.5 * (this.random() + 1);
+          const rAmp = 0.5 * (this.random() + 1);
+          const rGap = 0.5 * (this.random() + 1);
+          this.burbleTime = 0;
+          this.burbleFreqSpan = 125 + 85 * rPitch;
+          this.burbleEnv =
+            (0.65 + 0.5 * rAmp) * (0.2 + 0.8 * Math.min(brapGate, 1));
+
+          if (this.burbleBurstLeft > 0) {
+            this.burbleBurstLeft -= 1;
+            this.burbleWait = (0.042 + 0.038 * rGap) / (1 + 0.8 * rpmProgress);
+          } else {
+            const roll = 0.5 * (this.random() + 1);
+            this.burbleBurstLeft = roll > 0.72 ? 2 : roll > 0.35 ? 1 : 0;
+            this.burbleWait = (0.12 + 0.24 * rGap) / (1 + 0.9 * rpmProgress);
+          }
+        }
+
+        let tailBurble = 0;
+        if (this.burbleEnv > 0.002) {
+          this.burbleTime += 1 / fs;
+          const bt = this.burbleTime;
+          const burblePhi =
+            TWO_PI *
+            (86 * bt + (this.burbleFreqSpan / 48) * (1 - Math.exp(-bt * 48)));
+          const burbleWave =
+            0.78 * Math.sin(burblePhi) + 0.28 * Math.sin(2 * burblePhi);
+          tailBurble = Math.tanh(burbleWave * 1.45) * this.burbleEnv * 0.2;
+          this.burbleEnv *= 0.996;
+        } else {
+          this.burbleEnv = 0;
+        }
+
+        const exhaustBlupRes =
+          this.filters.gargle.process(
+            Math.tanh(
+              (0.75 * Math.sin(this.brapSubPhase) +
+                0.35 * Math.sin(2 * this.brapSubPhase)) *
+                1.5,
+            ),
+          ) * 0.65;
+
+        const brapEnvelope =
+          (1 - 0.96 * brapWindow) +
+          (1.38 - 0.44 * rpmProgress) * brapWindow * brapGate;
+
+        pulses *= brapEnvelope;
+        pulses += exhaustBlupRes * 0.26 * brapWindow * brapGate;
         brap =
-          this.filters.brap.process(this.random()) *
-          brapWindow *
-          brapGate *
-          0.3;
+          (exhaustBlupRes * (0.008 + 0.31 * brapGate) + tailBurble) *
+          brapWindow;
       }
 
       this.lopePhase += (TWO_PI * 1.7) / fs;
@@ -607,13 +738,15 @@ class EngineProcessor extends AudioWorkletProcessor {
       signal = this.filters.presence.process(signal);
       signal = this.filters.lowpass.process(signal);
 
-      const currentDrive = drive + 0.7 * throttle;
+      const currentDrive =
+        drive + 0.7 * throttle + 0.65 * brapWindow * brapGate;
       signal = Math.tanh(signal * currentDrive) / satNormalizer;
 
       const intake =
         this.filters.intake.process(this.random()) *
-        (0.015 + 0.09 * throttle) *
-        (0.5 + rpm / Math.max(config.limiter, 1));
+        (0.0025 + 0.024 * throttle) *
+        (0.5 + rpm / Math.max(config.limiter, 1)) *
+        (1 - 0.55 * brapWindow * (1 - clamp(brapGate, 0, 1)));
 
       const superchargeLevel =
         induction === 'supercharged'
@@ -660,6 +793,21 @@ class EngineProcessor extends AudioWorkletProcessor {
             0.045
           : 0;
 
+      const rotorFreq =
+        1150 + 2350 * clamp(rpm / Math.max(config.limiter, 1), 0, 1);
+      this.rotorWhinePhase += (TWO_PI * rotorFreq) / fs;
+      if (this.rotorWhinePhase >= TWO_PI) {
+        this.rotorWhinePhase -= TWO_PI;
+      }
+
+      const rotorTone =
+        rotorWhine > 0
+          ? Math.sin(this.rotorWhinePhase) *
+            rotorWhine *
+            (0.045 + 0.035 * throttle) *
+            clamp(rpm / 850, 0.25, 1.15)
+          : 0;
+
       let flutter = 0;
 
       if (this.flutterEnv > 0.0005) {
@@ -686,7 +834,8 @@ class EngineProcessor extends AudioWorkletProcessor {
       const mechanical =
         (this.random() - this.random()) *
         this.tickEnv *
-        (0.015 + 0.02 * throttle);
+        (0.015 + 0.02 * throttle) *
+        (1 - 0.97 * brapWindow);
 
       const pop = this.filters.pop.process(this.random()) * this.popEnv * 0.9;
 
@@ -696,6 +845,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         whistle +
         turboTone +
         superchargeTone +
+        rotorTone +
         brap +
         mechanical +
         pop +

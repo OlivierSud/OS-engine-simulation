@@ -58,6 +58,8 @@ export interface EnginePreset extends EngineSpec {
   pulseSharpness: number;
   pulseTone: number;
   idleBrap: number;
+  brapRate?: number;
+  rotorWhine?: number;
   description: { fr: string; en: string };
   exhaust: ExhaustDspConfig;
 }
@@ -71,6 +73,8 @@ export interface DspConfig {
   pulseSharpness: number;
   pulseTone: number;
   idleBrap: number;
+  brapRate?: number;
+  rotorWhine?: number;
   idle: number;
   limiter: number;
   softLimiter: number;
@@ -131,6 +135,8 @@ type PresetInput = Omit<
   pulseSharpness?: number;
   pulseTone?: number;
   idleBrap?: number;
+  brapRate?: number;
+  rotorWhine?: number;
   exhaust?: Partial<ExhaustDspConfig>;
 };
 
@@ -144,6 +150,8 @@ function makePreset(input: PresetInput): EnginePreset {
     pulseSharpness = 1,
     pulseTone = 1,
     idleBrap = 0,
+    brapRate = 0.4,
+    rotorWhine = 0,
     reactivity = 1,
     exhaust,
     ...spec
@@ -159,6 +167,8 @@ function makePreset(input: PresetInput): EnginePreset {
     pulseSharpness,
     pulseTone,
     idleBrap,
+    brapRate,
+    rotorWhine,
     exhaust: { ...STOCK_EXHAUST, ...exhaust },
   };
 }
@@ -604,8 +614,8 @@ export const ROTARY2_ENGINE = makePreset({
   firingOrder: '1-2',
   firingEvents: 4,
   banks: [0, 1, 0, 1],
-  bankGains: [1, 0.9],
-  bankDelays: [0, 0.0008],
+  bankGains: [1, 0.84],
+  bankDelays: [0, 0.0012],
   idle: 900,
   limiter: 7800,
   softLimiter: 7600,
@@ -613,12 +623,14 @@ export const ROTARY2_ENGINE = makePreset({
   peakTorqueRpm: 5500,
   inertiaKgM2: 0.35,
   reactivity: 1.85,
-  pulseSharpness: 0.55,
-  pulseTone: 1.6,
-  idleBrap: 0.85,
+  pulseSharpness: 0.52,
+  pulseTone: 1.5,
+  idleBrap: 0.96,
+  brapRate: 0.36,
+  rotorWhine: 0,
   description: {
-    fr: 'Bi-rotor Wankel, brap irrégulier au ralenti et impulsions courtes.',
-    en: 'Two-rotor Wankel, uneven idle brap and short pulses.',
+    fr: 'Bi-rotor Wankel proche du pot : brap-pause rugueux et grave au ralenti, fréquence réglable.',
+    en: 'Close-mic twin-rotor Wankel: rough deep brap-pause idle with adjustable cadence.',
   },
 });
 
@@ -656,6 +668,8 @@ export function toDspConfig(
     pulseSharpness: preset.pulseSharpness,
     pulseTone: preset.pulseTone,
     idleBrap: preset.idleBrap,
+    brapRate: preset.brapRate ?? 0.4,
+    rotorWhine: preset.rotorWhine ?? 0,
     idle: preset.idle,
     limiter: preset.limiter,
     softLimiter: preset.softLimiter,
