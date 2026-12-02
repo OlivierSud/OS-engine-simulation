@@ -25,8 +25,19 @@ import {
   type Lang,
   type MessageKey,
 } from './i18n';
+import {
+  buildProfileFilename,
+  buildVehicleProfile,
+  serializeVehicleProfile,
+} from './export/JsonExporter';
+import { LoopPreview } from './export/LoopPreview';
+import { renderEngineLoop, type RenderedLoop } from './export/LoopRenderer';
+import { buildExportBasename, computeLoopSpec } from './export/loopMath';
+import { encodeMp3 } from './export/Mp3Writer';
+import { encodeWav } from './export/WavWriter';
 import { EnginePhysics } from './physics/EnginePhysics';
 import { buildGauge, updateGauge } from './ui/gauge';
+import { drawWaveform } from './ui/waveform';
 
 const STORAGE_LANG = 'os-engine:lang';
 const STORAGE_VOLUME = 'os-engine:volume';
@@ -134,6 +145,28 @@ const whistleOut = byId<HTMLOutputElement>('whistle-out');
 const blowOut = byId<HTMLOutputElement>('blow-out');
 const specGrid = byId<HTMLDivElement>('spec-grid');
 const engineDescription = byId<HTMLParagraphElement>('engine-description');
+const exportRpmInput = byId<HTMLInputElement>('export-rpm');
+const exportIdleBtn = byId<HTMLButtonElement>('export-idle-btn');
+const exportThrottleInput = byId<HTMLInputElement>('export-throttle');
+const exportCyclesSelect = byId<HTMLSelectElement>('export-cycles');
+const exportRateSelect = byId<HTMLSelectElement>('export-rate');
+const exportBitsSelect = byId<HTMLSelectElement>('export-bits');
+const exportChannelsSelect = byId<HTMLSelectElement>('export-channels');
+const exportFadeInput = byId<HTMLInputElement>('export-fade');
+const exportNormalizeInput = byId<HTMLInputElement>('export-normalize');
+const exportSmplInput = byId<HTMLInputElement>('export-smpl');
+const exportDurationVal = byId<HTMLElement>('export-duration-val');
+const exportSamplesVal = byId<HTMLElement>('export-samples-val');
+const exportEffRpmVal = byId<HTMLElement>('export-eff-rpm-val');
+const exportLevelsVal = byId<HTMLElement>('export-levels-val');
+const exportWaveform = byId<HTMLCanvasElement>('export-waveform');
+const exportWaveformHint = byId<HTMLParagraphElement>('export-waveform-hint');
+const exportGenerateBtn = byId<HTMLButtonElement>('export-generate');
+const exportPreviewBtn = byId<HTMLButtonElement>('export-preview');
+const exportWavBtn = byId<HTMLButtonElement>('export-wav');
+const exportMp3Btn = byId<HTMLButtonElement>('export-mp3');
+const exportJsonBtn = byId<HTMLButtonElement>('export-json');
+const exportStatus = byId<HTMLParagraphElement>('export-status');
 const langButtons = document.querySelectorAll<HTMLButtonElement>('[data-lang]');
 
 let currentPreset = I4_ENGINE;
@@ -143,6 +176,14 @@ const exhaustTuning = new Map<ExhaustId, ExhaustTuning>();
 const inductionTuning = new Map<InductionId, InductionTuning>();
 const physics = new EnginePhysics(currentPreset);
 const audio = new EngineAudio();
+const loopPreview = new LoopPreview();
+
+let renderedLoop: RenderedLoop | null = null;
+let exportRendering = false;
+let exportOutdated = false;
+let exportRpmCustom = false;
+let exportThrottleCustom = false;
+let lastPreviewTurn = -1;
 
 const storedLang = storageGet(STORAGE_LANG);
 let lang: Lang = isLang(storedLang) ? storedLang : 'fr';
@@ -327,6 +368,8 @@ function syncTuning(): void {
   if (audio.initialized) {
     audio.setConfig(buildDspConfig());
   }
+
+  markExportOutdated();
 }
 
 function layoutKey(layout: EngineLayout): MessageKey {
@@ -417,6 +460,14 @@ function applyPreset(preset: EnginePreset): void {
   updateGauge(gauge, displayRpm);
   renderSpecs();
   syncTuningControls();
+  if (!exportRpmCustom) {
+    exportRpmInput.value = String(preset.idle);
+    if (!exportThrottleCustom) {
+      exportThrottleInput.value = '0';
+    }
+  }
+  markExportOutdated();
+  updateExportUi();
   updateUi(true);
 }
 
@@ -430,6 +481,7 @@ function applyExhaust(exhaustId: string): void {
 
   renderSpecs();
   syncTuningControls();
+  markExportOutdated();
   updateUi(true);
 }
 
@@ -443,6 +495,7 @@ function applyInduction(inductionId: string): void {
 
   renderSpecs();
   syncTuningControls();
+  markExportOutdated();
   updateUi(true);
 }
 
@@ -462,22 +515,34 @@ function getState(): RunState {
   return 'off';
 }
 
-function setThrottleHeld(value: boolean): void {
-  if (value && !physics.running) {
-    return;
-  }
+const activeThrottlePointers = new Set<number>();
+const activeBrakePointers = new Set<number>();
+const heldThrottleKeys = new Set<string>();
+const heldBrakeKeys = new Set<string>();
 
-  physics.setThrottle(value ? 1 : 0);
-  throttlePad.classList.toggle('is-active', value);
+function syncThrottleInput(): void {
+  const held =
+    physics.running &&
+    (activeThrottlePointers.size > 0 || heldThrottleKeys.size > 0);
+  physics.setThrottle(held ? 1 : 0);
+  throttlePad.classList.toggle('is-active', held);
 }
 
-function setBrakeHeld(value: boolean): void {
-  if (value && !physics.running && physics.speedKmh < 0.5) {
-    return;
-  }
+function syncBrakeInput(): void {
+  const canBrake = physics.running || physics.speedKmh >= 0.5;
+  const held =
+    canBrake && (activeBrakePointers.size > 0 || heldBrakeKeys.size > 0);
+  physics.setBrake(held ? 1 : 0);
+  brakePad.classList.toggle('is-active', held);
+}
 
-  physics.setBrake(value ? 1 : 0);
-  brakePad.classList.toggle('is-active', value);
+function releasePedals(): void {
+  activeThrottlePointers.clear();
+  activeBrakePointers.clear();
+  heldThrottleKeys.clear();
+  heldBrakeKeys.clear();
+  syncThrottleInput();
+  syncBrakeInput();
 }
 
 function shiftUp(): void {
@@ -541,6 +606,7 @@ function applyLanguage(next: Lang): void {
     bootError.textContent = t('bootError');
   }
 
+  updateExportUi();
   updateUi(true);
 }
 
@@ -618,8 +684,7 @@ function updateUi(force = false): void {
 }
 
 function stopEngine(): void {
-  setThrottleHeld(false);
-  setBrakeHeld(false);
+  releasePedals();
   physics.stop();
   updateUi(true);
 }
@@ -629,6 +694,7 @@ async function startEngine(): Promise<void> {
     return;
   }
 
+  stopLoopPreview();
   await audio.resume();
   physics.start();
   audio.setRpm(physics.rpm);
@@ -640,6 +706,8 @@ async function onBootStart(): Promise<void> {
   if (audioStarting) {
     return;
   }
+
+  stopLoopPreview();
 
   audioStarting = true;
   bootStart.disabled = true;
@@ -709,6 +777,7 @@ function tick(dt: number): void {
   // filter here: it was delaying the needle by roughly 80 ms after every input.
   displayRpm = physics.rpm;
   updateGauge(gauge, displayRpm);
+  updatePreviewTurn();
   updateUi();
 }
 
@@ -723,6 +792,7 @@ function frame(now: number): void {
 function syncVolume(): void {
   baseVolume = Number(volume.value) / 100;
   volumeOut.textContent = `${Math.round(baseVolume * 100)}%`;
+  loopPreview.setVolume(baseVolume);
   storageSet(STORAGE_VOLUME, volume.value);
 }
 
@@ -730,7 +800,308 @@ function syncBrightness(): void {
   brightnessValue = Number(brightness.value) / 100;
   brightnessOut.textContent = `${Math.round(brightnessValue * 100)}%`;
   audio.setBrightness(brightnessValue);
+  markExportOutdated();
   storageSet(STORAGE_BRIGHTNESS, brightness.value);
+}
+
+function readExportOptions(): {
+  rpm: number;
+  throttle: number;
+  cycles: number;
+  sampleRate: 44100 | 48000;
+  bitDepth: 16 | 24;
+  channels: 1 | 2;
+  fadeMs: number;
+  normalize: boolean;
+  includeLoopMetadata: boolean;
+} {
+  const rpm = clamp(
+    Number(exportRpmInput.value) || currentPreset.idle,
+    300,
+    currentPreset.limiter,
+  );
+  const rawThrottle = Number(exportThrottleInput.value);
+  const throttle = Number.isFinite(rawThrottle)
+    ? clamp(rawThrottle, 0, 100) / 100
+    : 0;
+  const cycles = clamp(Number(exportCyclesSelect.value) || 16, 4, 32);
+  const sampleRate = Number(exportRateSelect.value) === 44100 ? 44100 : 48000;
+  const bitDepth = Number(exportBitsSelect.value) === 24 ? 24 : 16;
+  const channels = Number(exportChannelsSelect.value) === 1 ? 1 : 2;
+  const rawFade = Number(exportFadeInput.value);
+  const fadeMs = Number.isFinite(rawFade) ? clamp(rawFade, 0, 120) : 45;
+
+  return {
+    rpm,
+    throttle,
+    cycles,
+    sampleRate,
+    bitDepth,
+    channels,
+    fadeMs,
+    normalize: exportNormalizeInput.checked,
+    includeLoopMetadata: exportSmplInput.checked,
+  };
+}
+
+function markExportOutdated(): void {
+  if (renderedLoop) {
+    exportOutdated = true;
+    updateExportUi();
+  }
+}
+
+function stopLoopPreview(): void {
+  if (!loopPreview.isPlaying) {
+    return;
+  }
+
+  loopPreview.stop();
+  lastPreviewTurn = -1;
+  updateExportUi();
+}
+
+function updatePreviewTurn(): void {
+  if (!loopPreview.isPlaying) {
+    return;
+  }
+
+  const turn = loopPreview.currentLoopNumber;
+  if (turn !== lastPreviewTurn) {
+    lastPreviewTurn = turn;
+    exportPreviewBtn.textContent = t('exportPreviewStop', { turn });
+  }
+}
+
+function updateExportUi(): void {
+  const opts = readExportOptions();
+  const previewSpec = computeLoopSpec(
+    opts.rpm,
+    opts.cycles,
+    opts.sampleRate,
+    opts.fadeMs,
+  );
+
+  const activeSpec = renderedLoop && !exportOutdated ? renderedLoop.spec : previewSpec;
+  exportDurationVal.textContent = `${activeSpec.durationSeconds.toFixed(3)} s`;
+  exportSamplesVal.textContent = formatNumber(activeSpec.sampleCount, lang);
+  exportEffRpmVal.textContent = activeSpec.effectiveRpm.toFixed(2);
+
+  if (renderedLoop) {
+    exportLevelsVal.textContent = `${renderedLoop.peakDbfs.toFixed(1)} / ${renderedLoop.dcDbfs.toFixed(0)} dB`;
+    exportWaveformHint.hidden = true;
+    drawWaveform(exportWaveform, renderedLoop.channels);
+  } else {
+    exportLevelsVal.textContent = '—';
+    exportWaveformHint.hidden = false;
+    drawWaveform(exportWaveform, null);
+  }
+
+  exportGenerateBtn.disabled = exportRendering;
+  exportGenerateBtn.textContent = exportRendering
+    ? t('exportGenerating')
+    : t('exportGenerate');
+
+  const hasLoop = renderedLoop !== null && !exportRendering;
+  exportPreviewBtn.disabled = !hasLoop;
+  exportWavBtn.disabled = !hasLoop;
+  exportMp3Btn.disabled = !hasLoop;
+  exportJsonBtn.disabled = exportRendering;
+
+  exportPreviewBtn.classList.toggle('is-active', loopPreview.isPlaying);
+  if (loopPreview.isPlaying) {
+    const turn = Math.max(1, loopPreview.currentLoopNumber);
+    lastPreviewTurn = turn;
+    exportPreviewBtn.textContent = t('exportPreviewStop', { turn });
+  } else {
+    lastPreviewTurn = -1;
+    exportPreviewBtn.textContent = t('exportPreviewPlay');
+  }
+
+  if (exportOutdated && renderedLoop) {
+    exportStatus.className = 'export-status is-warning';
+    exportStatus.textContent = t('exportOutdated');
+  } else if (renderedLoop) {
+    exportStatus.className = 'export-status';
+    exportStatus.textContent = t('exportReady', {
+      duration: renderedLoop.spec.durationSeconds.toFixed(3),
+      seam: renderedLoop.seamDeltaDb.toFixed(1),
+    });
+  } else if (!exportStatus.classList.contains('is-error')) {
+    exportStatus.className = 'export-status';
+    exportStatus.textContent = '';
+  }
+}
+
+function downloadBytes(
+  data: Uint8Array | string,
+  filename: string,
+  mimeType: string,
+): void {
+  const blobPart: BlobPart =
+    typeof data === 'string' ? data : new Uint8Array(data);
+  const blob = new Blob([blobPart], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function onGenerateLoop(): Promise<void> {
+  if (exportRendering) {
+    return;
+  }
+
+  stopLoopPreview();
+  exportRendering = true;
+  exportStatus.className = 'export-status';
+  exportStatus.textContent = '';
+  updateExportUi();
+
+  try {
+    const opts = readExportOptions();
+    renderedLoop = await renderEngineLoop({
+      dspConfig: buildDspConfig(),
+      rpm: opts.rpm,
+      throttle: opts.throttle,
+      volume: baseVolume,
+      cycles: opts.cycles,
+      sampleRate: opts.sampleRate,
+      bitDepth: opts.bitDepth,
+      channels: opts.channels,
+      brightness: brightnessValue,
+      fadeMs: opts.fadeMs,
+      normalize: opts.normalize,
+      includeLoopMetadata: opts.includeLoopMetadata,
+    });
+    exportOutdated = false;
+  } catch (error) {
+    console.error('[OS Engine Lab] loop rendering failed', error);
+    exportStatus.className = 'export-status is-error';
+    exportStatus.textContent = t('exportError');
+  } finally {
+    exportRendering = false;
+    updateExportUi();
+  }
+}
+
+async function onToggleLoopPreview(): Promise<void> {
+  if (!renderedLoop) {
+    return;
+  }
+
+  if (loopPreview.isPlaying) {
+    stopLoopPreview();
+    return;
+  }
+
+  if (physics.running) {
+    stopEngine();
+  }
+
+  try {
+    await loopPreview.start(
+      renderedLoop.channels,
+      renderedLoop.spec.sampleRate,
+      baseVolume,
+    );
+    updateExportUi();
+  } catch (error) {
+    console.error('[OS Engine Lab] loop preview failed', error);
+    exportStatus.className = 'export-status is-error';
+    exportStatus.textContent = t('exportError');
+  }
+}
+
+function onDownloadWav(): void {
+  if (!renderedLoop) {
+    return;
+  }
+
+  const bytes = encodeWav(renderedLoop.channels, {
+    sampleRate: renderedLoop.spec.sampleRate,
+    bitDepth: renderedLoop.bitDepth,
+    includeLoopMetadata: renderedLoop.includeLoopMetadata,
+    seed: renderedLoop.seed,
+  });
+  const base = buildExportBasename({
+    engineId: currentPreset.id,
+    exhaustId: currentExhaustId,
+    inductionId: currentInductionId,
+    rpm: renderedLoop.spec.requestedRpm,
+    sampleRate: renderedLoop.spec.sampleRate,
+    bitDepth: renderedLoop.bitDepth,
+    channels: renderedLoop.channels.length === 1 ? 1 : 2,
+    cycles: renderedLoop.spec.cycles,
+  });
+
+  downloadBytes(bytes, `${base}.wav`, 'audio/wav');
+}
+
+function onDownloadMp3(): void {
+  if (!renderedLoop) {
+    return;
+  }
+
+  const bytes = encodeMp3(renderedLoop.channels, renderedLoop.spec.sampleRate);
+  const base = buildExportBasename({
+    engineId: currentPreset.id,
+    exhaustId: currentExhaustId,
+    inductionId: currentInductionId,
+    rpm: renderedLoop.spec.requestedRpm,
+    sampleRate: renderedLoop.spec.sampleRate,
+    bitDepth: renderedLoop.bitDepth,
+    channels: renderedLoop.channels.length === 1 ? 1 : 2,
+    cycles: renderedLoop.spec.cycles,
+  });
+
+  downloadBytes(bytes, `${base}.mp3`, 'audio/mpeg');
+}
+
+function onDownloadJson(): void {
+  const profile = buildVehicleProfile({
+    preset: currentPreset,
+    exhaust: getTunedExhaust(currentExhaustId),
+    induction: getTunedInduction(currentInductionId),
+    volume: baseVolume,
+    brightness: brightnessValue,
+    drivetrain: physics.drivetrain.config,
+    autoShift: physics.autoShift,
+    vehicle: physics.vehicle.config,
+    loop:
+      renderedLoop && !exportOutdated
+        ? {
+            requestedRpm: renderedLoop.spec.requestedRpm,
+            effectiveRpm: renderedLoop.spec.effectiveRpm,
+            cycles: renderedLoop.spec.cycles,
+            sampleRate: renderedLoop.spec.sampleRate,
+            bitDepth: renderedLoop.bitDepth,
+            channels: renderedLoop.channels.length === 1 ? 1 : 2,
+            samples: renderedLoop.spec.sampleCount,
+            durationSeconds: renderedLoop.spec.durationSeconds,
+            loopStart: 0,
+            loopEnd: Math.max(0, renderedLoop.spec.sampleCount - 1),
+            peakDbfs: renderedLoop.peakDbfs,
+            dcDbfs: renderedLoop.dcDbfs,
+            seed: renderedLoop.seed,
+          }
+        : undefined,
+  });
+
+  const filename = buildProfileFilename(
+    currentPreset.id,
+    currentExhaustId,
+    currentInductionId,
+  );
+  downloadBytes(
+    serializeVehicleProfile(profile),
+    filename,
+    'application/json; charset=utf-8',
+  );
 }
 
 loadTuning();
@@ -760,60 +1131,96 @@ throttlePad.addEventListener('pointerdown', (event) => {
   }
 
   event.preventDefault();
-  throttlePad.setPointerCapture(event.pointerId);
-  setThrottleHeld(true);
+  activeThrottlePointers.add(event.pointerId);
+  try {
+    throttlePad.setPointerCapture(event.pointerId);
+  } catch {
+    /* Pointer capture may be unavailable for synthetic events. */
+  }
+  syncThrottleInput();
   (document.activeElement as HTMLElement | null)?.blur();
 });
 
-const releaseThrottle = (): void => {
-  setThrottleHeld(false);
+const releaseThrottlePointer = (event: PointerEvent): void => {
+  if (activeThrottlePointers.delete(event.pointerId)) {
+    syncThrottleInput();
+  }
 };
 
-const releaseBrake = (): void => {
-  setBrakeHeld(false);
+const releaseBrakePointer = (event: PointerEvent): void => {
+  if (activeBrakePointers.delete(event.pointerId)) {
+    syncBrakeInput();
+  }
 };
 
-const releasePedals = (): void => {
-  releaseThrottle();
-  releaseBrake();
-};
+throttlePad.addEventListener('pointerup', releaseThrottlePointer);
+throttlePad.addEventListener('pointercancel', releaseThrottlePointer);
+throttlePad.addEventListener('lostpointercapture', releaseThrottlePointer);
+throttlePad.addEventListener('contextmenu', (event) => event.preventDefault());
 
-throttlePad.addEventListener('pointerup', releaseThrottle);
-throttlePad.addEventListener('pointercancel', releaseThrottle);
-throttlePad.addEventListener('lostpointercapture', releaseThrottle);
 brakePad.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || brakePad.disabled) {
     return;
   }
 
   event.preventDefault();
-  brakePad.setPointerCapture(event.pointerId);
-  setBrakeHeld(true);
+  activeBrakePointers.add(event.pointerId);
+  try {
+    brakePad.setPointerCapture(event.pointerId);
+  } catch {
+    /* Pointer capture may be unavailable for synthetic events. */
+  }
+  syncBrakeInput();
   (document.activeElement as HTMLElement | null)?.blur();
 });
-brakePad.addEventListener('pointerup', releaseBrake);
-brakePad.addEventListener('pointercancel', releaseBrake);
-brakePad.addEventListener('lostpointercapture', releaseBrake);
+brakePad.addEventListener('pointerup', releaseBrakePointer);
+brakePad.addEventListener('pointercancel', releaseBrakePointer);
+brakePad.addEventListener('lostpointercapture', releaseBrakePointer);
 brakePad.addEventListener('contextmenu', (event) => event.preventDefault());
 
-window.addEventListener('pointerup', releasePedals);
-window.addEventListener('pointercancel', releasePedals);
-throttlePad.addEventListener('contextmenu', (event) => event.preventDefault());
+function bindInstantGearButton(
+  button: HTMLButtonElement,
+  action: () => void,
+): void {
+  let skipNextClick = false;
+  let clearSkipTimer = 0;
 
-gearDown.addEventListener('click', () => {
-  shiftDown();
-  gearDown.blur();
-});
+  const scheduleReset = (): void => {
+    window.clearTimeout(clearSkipTimer);
+    clearSkipTimer = window.setTimeout(() => {
+      skipNextClick = false;
+    }, 120);
+  };
 
-gearNeutral.addEventListener('click', () => {
-  setNeutral();
-  gearNeutral.blur();
-});
+  button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || button.disabled) {
+      return;
+    }
 
-gearUp.addEventListener('click', () => {
-  shiftUp();
-  gearUp.blur();
-});
+    event.preventDefault();
+    skipNextClick = true;
+    action();
+    button.blur();
+  });
+
+  button.addEventListener('pointerup', scheduleReset);
+  button.addEventListener('pointercancel', scheduleReset);
+
+  button.addEventListener('click', () => {
+    if (skipNextClick) {
+      skipNextClick = false;
+      window.clearTimeout(clearSkipTimer);
+      return;
+    }
+
+    action();
+    button.blur();
+  });
+}
+
+bindInstantGearButton(gearDown, shiftDown);
+bindInstantGearButton(gearNeutral, setNeutral);
+bindInstantGearButton(gearUp, shiftUp);
 
 autoShiftInput.checked = storageGet(STORAGE_AUTO_SHIFT) === '1';
 physics.setAutoShift(autoShiftInput.checked);
@@ -884,7 +1291,8 @@ window.addEventListener('keydown', (event) => {
     }
 
     event.preventDefault();
-    setBrakeHeld(true);
+    heldBrakeKeys.add(event.code);
+    syncBrakeInput();
     return;
   }
 
@@ -901,15 +1309,16 @@ window.addEventListener('keydown', (event) => {
   }
 
   event.preventDefault();
-  setThrottleHeld(true);
+  heldThrottleKeys.add(event.code);
+  syncThrottleInput();
 });
 
 window.addEventListener('keyup', (event) => {
-  if (throttleKeys.has(event.code)) {
-    setThrottleHeld(false);
+  if (heldThrottleKeys.delete(event.code)) {
+    syncThrottleInput();
   }
-  if (brakeKeys.has(event.code)) {
-    setBrakeHeld(false);
+  if (heldBrakeKeys.delete(event.code)) {
+    syncBrakeInput();
   }
 });
 
@@ -946,9 +1355,79 @@ induction.addEventListener('change', () => {
   applyInduction(induction.value);
 });
 
+exportRpmInput.addEventListener('input', () => {
+  exportRpmCustom = true;
+  if (!exportThrottleCustom) {
+    const targetRpm = clamp(
+      Number(exportRpmInput.value) || currentPreset.idle,
+      300,
+      currentPreset.limiter,
+    );
+    const autoThrottle =
+      targetRpm <= currentPreset.idle * 1.05
+        ? 0
+        : Math.round(
+            clamp(
+              (targetRpm - currentPreset.idle) /
+                Math.max(currentPreset.limiter - currentPreset.idle, 1),
+              0,
+              1,
+            ) * 85,
+          );
+    exportThrottleInput.value = String(autoThrottle);
+  }
+  markExportOutdated();
+  updateExportUi();
+});
+
+exportIdleBtn.addEventListener('click', () => {
+  exportRpmCustom = false;
+  exportThrottleCustom = false;
+  exportRpmInput.value = String(currentPreset.idle);
+  exportThrottleInput.value = '0';
+  markExportOutdated();
+  updateExportUi();
+});
+
+exportThrottleInput.addEventListener('input', () => {
+  exportThrottleCustom = true;
+  markExportOutdated();
+  updateExportUi();
+});
+
+const onExportOptionChange = (): void => {
+  markExportOutdated();
+  updateExportUi();
+};
+
+exportCyclesSelect.addEventListener('change', onExportOptionChange);
+exportRateSelect.addEventListener('change', onExportOptionChange);
+exportBitsSelect.addEventListener('change', onExportOptionChange);
+exportChannelsSelect.addEventListener('change', onExportOptionChange);
+exportFadeInput.addEventListener('input', onExportOptionChange);
+exportNormalizeInput.addEventListener('change', onExportOptionChange);
+exportSmplInput.addEventListener('change', onExportOptionChange);
+
+exportGenerateBtn.addEventListener('click', () => {
+  void onGenerateLoop();
+});
+
+exportPreviewBtn.addEventListener('click', () => {
+  void onToggleLoopPreview();
+});
+
+exportWavBtn.addEventListener('click', onDownloadWav);
+exportMp3Btn.addEventListener('click', onDownloadMp3);
+exportJsonBtn.addEventListener('click', onDownloadJson);
+
+window.addEventListener('resize', () => {
+  drawWaveform(exportWaveform, renderedLoop?.channels ?? null);
+});
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     releasePedals();
+    stopLoopPreview();
     audio.setVolume(0);
   } else {
     lastTime = performance.now();

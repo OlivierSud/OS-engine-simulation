@@ -94,7 +94,7 @@
 | F-40 | Prévisualiser la boucle en lecture continue | Must | Aucun clic audible sur 50 lectures |
 | F-41 | Afficher la forme d'onde | Should | Waveform cohérente avec le son |
 | F-42 | Nommer le fichier automatiquement | Should | `engine_i4_stock_850rpm_48k_16bit_loop.wav` |
-| F-43 | Exporter les métadonnées JSON | Could | RPM, architecture, échappement, durée, points de boucle |
+| F-43 | Exporter la configuration complète en JSON (son DSP, physique moteur, échappement, induction, transmission, véhicule) | Must | Le JSON reflète exactement tous les paramètres actifs et permet d'instancier la voiture dans un moteur de jeu |
 
 ### 3.6 Interface et internationalisation
 

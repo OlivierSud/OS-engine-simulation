@@ -18,7 +18,7 @@
 | E-09 | Boucle | Points `smpl` renseignés, start=0, end=N−1 |
 | E-10 | Reproductibilité | Même config + même seed = même fichier |
 | E-11 | Nommage | Automatique et explicite |
-| E-12 | Métadonnées | JSON optionnel |
+| E-12 | Métadonnées & profil complet | JSON véhicule/moteur (son + physique + transmission) |
 
 ## 2. Pourquoi une boucle « parfaite » est difficile
 
@@ -282,29 +282,87 @@ Exemple :
 engine_i4_stock_850rpm_48000_16bit_stereo_16cyc_loop.wav
 ```
 
-### 7.2 JSON sidecar (optionnel)
+### 7.2 JSON complet moteur & véhicule (export jeu vidéo)
+
+En plus du WAV et du MP3, l'export propose un fichier **JSON** autonome contenant
+**toutes les caractéristiques sonores et physiques** de la configuration active
+(moteur, échappement, induction, sliders utilisateur, physique moteur, boîte de
+vitesses et véhicule), afin de l'associer directement à une voiture dans un jeu
+vidéo qui réimplémente le même générateur procédural :
 
 ```json
 {
-  "format": "wav",
-  "sampleRate": 48000,
-  "bitsPerSample": 16,
-  "channels": 2,
-  "architecture": "I4",
-  "exhaust": "stock",
-  "requestedRpm": 850,
-  "effectiveRpm": 849.9963,
-  "cycles": 16,
-  "samples": 108424,
-  "durationSeconds": 2.2588333333,
-  "loopStart": 0,
-  "loopEnd": 108423,
-  "peakDbfs": -1.0,
-  "dcDbfs": -72.4,
-  "seed": 123456789,
-  "createdAt": "2026-11-30T12:00:00.000Z"
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-02T10:00:00.000Z",
+  "engine": {
+    "id": "i4",
+    "label": "I4 2.0L",
+    "layout": "inline",
+    "cylinders": 4,
+    "displacementL": 2.0,
+    "firingOrder": "1-3-4-2",
+    "firingOffsets": [0, 3.14159265, 6.2831853, 9.42477796],
+    "banks": [0, 0, 0, 0],
+    "bankGains": [1, 1],
+    "bankDelays": [0, 0],
+    "pulseSharpness": 1,
+    "pulseTone": 1,
+    "idleBrap": 0
+  },
+  "physics": {
+    "idle": 850,
+    "softLimiter": 6600,
+    "limiter": 6800,
+    "peakTorqueNm": 190,
+    "peakTorqueRpm": 4200,
+    "inertiaKgM2": 0.5,
+    "reactivity": 1
+  },
+  "exhaust": {
+    "id": "sport",
+    "lowpassHz": 4200,
+    "drive": 2.2,
+    "bodyGainDb": 2,
+    "presenceGainDb": 5.5,
+    "primaryLength": "equal",
+    "collector": "4-2-1",
+    "xPipe": "h",
+    "cat": false,
+    "resonator": false,
+    "muffler": true,
+    "popAmount": 0.3
+  },
+  "induction": {
+    "id": "blowoff",
+    "induction": "turbo",
+    "turboWhistle": 0.6,
+    "flutterAmount": 1,
+    "flutterPitch": 0.55,
+    "blowAmount": 0
+  },
+  "sound": {
+    "volume": 0.7,
+    "brightness": 0.5
+  },
+  "drivetrain": {
+    "gearRatios": [3.45, 2.05, 1.42, 1.08, 0.86, 0.71],
+    "finalDrive": 3.9,
+    "shiftTimeS": 0.14,
+    "autoShift": false
+  },
+  "vehicle": {
+    "massKg": 1320,
+    "wheelRadiusM": 0.32,
+    "dragAreaM2": 0.68,
+    "rollingResistanceCoeff": 0.015,
+    "maxBrakeForceN": 10500
+  }
 }
 ```
+
+Si une boucle audio a également été rendue dans la session, un bloc optionnel
+`loop` (`requestedRpm`, `effectiveRpm`, `cycles`, `samples`, `sampleRate`,
+`bitsPerSample`, `channels`, `peakDbfs`, `dcDbfs`, `seed`) est inclus.
 
 ## 8. Prévisualisation dans l'application
 
@@ -373,7 +431,7 @@ Avec `k` ≈ 8–12 et une fenêtre de 5 ms. À compléter par une écoute humai
 │ [x] Points de boucle (smpl)                 │
 │                                             │
 │ [ Générer ]  [ Écouter ]                    │
-│ [ Télécharger WAV ]  [ Télécharger MP3 ]    │
+│ [ WAV ]  [ MP3 ]  [ JSON véhicule ]         │
 │                                             │
 │ ⚠ Le MP3 peut produire un gap.              │
 │   Utilisez le WAV pour les jeux.            │

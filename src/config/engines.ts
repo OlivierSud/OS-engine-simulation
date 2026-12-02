@@ -74,6 +74,10 @@ export interface DspConfig {
   idle: number;
   limiter: number;
   softLimiter: number;
+  seed?: number;
+  initialRpm?: number;
+  initialThrottle?: number;
+  initialBrightness?: number;
   exhaust: Omit<ExhaustDspConfig, 'id' | 'description'> & {
     induction: ExhaustInduction;
     turboWhistle: number;

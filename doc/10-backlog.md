@@ -178,21 +178,21 @@
 
 | ID | Tâche | P | Taille | Statut |
 |---|---|---|---|---|
-| EXP-01 | Calcul C/L/N/RPM_eff | P0 | S | TODO |
-| EXP-02 | Rendu OfflineAudioContext | P0 | M | TODO |
-| EXP-03 | Crossfade de queue | P0 | S | TODO |
-| EXP-04 | DC block | P0 | XS | TODO |
-| EXP-05 | Normalisation | P0 | XS | TODO |
-| EXP-06 | Dithering | P1 | XS | TODO |
-| EXP-07 | `WavWriter` PCM 16/24 | P0 | M | TODO |
-| EXP-08 | Chunk `smpl` | P0 | S | TODO |
-| EXP-09 | Chunk `cue ` | P1 | XS | TODO |
-| EXP-10 | `Mp3Writer` lamejs | P1 | M | TODO |
-| EXP-11 | UI export | P0 | M | TODO |
-| EXP-12 | Preview boucle | P0 | S | TODO |
-| EXP-13 | Waveform | P1 | M | TODO |
-| EXP-14 | Nommage + métadonnées | P1 | S | TODO |
-| QA-50 | Tests boucle 100× | P0 | M | TODO |
+| EXP-01 | Calcul C/L/N/RPM_eff | P0 | S | DONE |
+| EXP-02 | Rendu OfflineAudioContext | P0 | M | DONE |
+| EXP-03 | Crossfade de queue | P0 | S | DONE |
+| EXP-04 | DC block | P0 | XS | DONE |
+| EXP-05 | Normalisation | P0 | XS | DONE |
+| EXP-06 | Dithering | P1 | XS | DONE |
+| EXP-07 | `WavWriter` PCM 16/24 | P0 | M | DONE |
+| EXP-08 | Chunk `smpl` | P0 | S | DONE |
+| EXP-09 | Chunk `cue ` | P1 | XS | DONE |
+| EXP-10 | `Mp3Writer` lamejs | P1 | M | DONE |
+| EXP-11 | UI export | P0 | M | DONE |
+| EXP-12 | Preview boucle | P0 | S | DONE |
+| EXP-13 | Waveform | P1 | M | DONE |
+| EXP-14 | Nommage + profil JSON complet (son + physique + véhicule) | P0 | S | DONE |
+| QA-50 | Tests boucle 100× | P0 | M | DONE |
 | QA-51 | Test `ffprobe` / Audacity | P0 | S | TODO |
 
 ## 9. Sprint 6 — Finitions

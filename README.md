@@ -3,7 +3,7 @@
 > Configurateur de moteur thermique avec synthèse sonore procédurale en temps réel,
 > export de boucles parfaites pour jeux vidéo, déployé sur GitHub Pages.
 
-**Statut :** phases 1 à 4 implémentées (13 architectures, 5 échappements, 4 inductions, transmission 6 rapports et charge véhicule) — prochaine étape : export WAV/MP3 (phase 5).
+**Statut :** phases 1 à 5 implémentées (13 architectures, 5 échappements, 4 inductions, transmission 6 rapports, export WAV/MP3/JSON) — prochaine étape : finitions & E2E (phase 6).
 
 ## Ce qui fonctionne déjà
 
@@ -19,9 +19,10 @@
 - Synthèse 100 % procédurale dans un `AudioWorklet` : impulsions de combustion,
   filtres d'échappement, saturation, admission, bruit mécanique, pops et stéréo.
 - Commandes complètes : gaz maintenu (`Espace`, `W`, `↑`), frein (`S`, `↓`), rapports (`Maj + ↑/↓`, `N` pour neutre, ou boutons tactiles).
+- Export sans couture : rendu hors ligne `OfflineAudioContext` via le même worklet, forme d'onde, pré-écoute en boucle, export **WAV** (16/24 bits, chunks `smpl` et `cue`), **MP3** (`@breezystack/lamejs`) et **JSON véhicule** (tous paramètres son, physique, boîte et véhicule).
 - Volume et brillance persistants.
 
-Prochaines phases : export WAV/MP3 (phase 5) et finitions (phase 6), détaillées
+Prochaine phase : finitions, tests Playwright et accessibilité (phase 6), détaillées
 dans le [plan d'action](doc/05-plan-action.md).
 
 ## Objectif

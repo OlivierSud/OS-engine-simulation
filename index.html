@@ -259,6 +259,171 @@
       </section>
     </main>
 
+    <section class="export-wrap" aria-labelledby="export-heading">
+      <div class="panel export-panel">
+        <div class="panel-head export-head">
+          <div class="export-title-group">
+            <span id="export-heading" class="eyebrow" data-i18n="exportEyebrow"
+              >Export &amp; boucle parfaite</span
+            >
+            <span class="pill" data-i18n="exportPill">WAV · MP3 · JSON</span>
+          </div>
+          <p id="export-status" class="export-status" aria-live="polite"></p>
+        </div>
+
+        <div class="export-controls-row">
+          <div class="export-rpm-row">
+            <label class="field" for="export-rpm">
+              <span data-i18n="exportRpm">Régime cible (tr/min)</span>
+              <input id="export-rpm" type="number" min="300" max="12000" step="10" value="850" />
+            </label>
+            <button
+              id="export-idle-btn"
+              class="ghost-btn"
+              type="button"
+              data-i18n="exportIdleBtn"
+            >
+              Ralenti
+            </button>
+          </div>
+
+          <label class="field" for="export-throttle">
+            <span data-i18n="exportThrottle">Papillon (%)</span>
+            <input id="export-throttle" type="number" min="0" max="100" step="5" value="0" />
+          </label>
+
+          <label class="field" for="export-cycles">
+            <span data-i18n="exportCycles">Cycles moteur</span>
+            <select id="export-cycles">
+              <option value="4">4</option>
+              <option value="8">8</option>
+              <option value="16" selected>16</option>
+              <option value="32">32</option>
+            </select>
+          </label>
+
+          <label class="field" for="export-rate">
+            <span data-i18n="exportSampleRate">Fréquence</span>
+            <select id="export-rate">
+              <option value="44100">44 100 Hz</option>
+              <option value="48000" selected>48 000 Hz</option>
+            </select>
+          </label>
+
+          <label class="field" for="export-bits">
+            <span data-i18n="exportBitDepth">Profondeur</span>
+            <select id="export-bits">
+              <option value="16" selected>16 bits</option>
+              <option value="24">24 bits</option>
+            </select>
+          </label>
+
+          <label class="field" for="export-channels">
+            <span data-i18n="exportChannels">Canaux</span>
+            <select id="export-channels">
+              <option value="1" data-i18n="exportMono">Mono</option>
+              <option value="2" selected data-i18n="exportStereo">Stéréo</option>
+            </select>
+          </label>
+
+          <label class="field" for="export-fade">
+            <span data-i18n="exportFade">Crossfade (ms)</span>
+            <input id="export-fade" type="number" min="0" max="120" step="1" value="45" />
+          </label>
+
+          <div class="export-checks">
+            <label class="auto-shift-toggle" for="export-normalize">
+              <input id="export-normalize" type="checkbox" checked />
+              <span data-i18n="exportNormalize">Normaliser à −1 dBFS</span>
+            </label>
+
+            <label class="auto-shift-toggle" for="export-smpl">
+              <input id="export-smpl" type="checkbox" checked />
+              <span data-i18n="exportSmpl">Points de boucle (smpl)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="export-bottom-row">
+          <div class="export-stats">
+            <div class="spec">
+              <span data-i18n="exportDuration">Durée</span>
+              <strong id="export-duration-val">—</strong>
+            </div>
+            <div class="spec">
+              <span data-i18n="exportSamples">Échantillons</span>
+              <strong id="export-samples-val">—</strong>
+            </div>
+            <div class="spec">
+              <span data-i18n="exportEffectiveRpm">RPM effectif</span>
+              <strong id="export-eff-rpm-val">—</strong>
+            </div>
+            <div class="spec">
+              <span data-i18n="exportLevels">Pic / DC</span>
+              <strong id="export-levels-val">—</strong>
+            </div>
+          </div>
+
+          <div class="waveform-box">
+            <canvas id="export-waveform"></canvas>
+            <p id="export-waveform-hint" class="waveform-hint" data-i18n="exportEmptyWaveform">
+              Cliquez sur « Générer la boucle » pour prévisualiser la forme d’onde et exporter en WAV/MP3. Le JSON véhicule est prêt à tout moment.
+            </p>
+          </div>
+
+          <div class="export-actions">
+            <button
+              id="export-generate"
+              class="power-button"
+              type="button"
+              data-i18n="exportGenerate"
+            >
+              Générer la boucle
+            </button>
+            <button
+              id="export-preview"
+              class="secondary-btn"
+              type="button"
+              disabled
+              data-i18n="exportPreviewPlay"
+            >
+              Écouter la boucle
+            </button>
+            <button
+              id="export-wav"
+              class="secondary-btn"
+              type="button"
+              disabled
+              data-i18n="exportDownloadWav"
+            >
+              Télécharger WAV
+            </button>
+            <button
+              id="export-mp3"
+              class="secondary-btn"
+              type="button"
+              disabled
+              data-i18n="exportDownloadMp3"
+            >
+              Télécharger MP3
+            </button>
+            <button
+              id="export-json"
+              class="secondary-btn is-json"
+              type="button"
+              data-i18n="exportDownloadJson"
+            >
+              Télécharger JSON véhicule
+            </button>
+          </div>
+        </div>
+
+        <p class="hint export-warning" data-i18n="exportMp3Warning">
+          ⚠ Le MP3 ajoute un léger silence d’encodeur (non gapless). Utilisez le WAV pour vos boucles de jeu et le JSON pour importer toute la physique/synthèse.
+        </p>
+      </div>
+    </section>
+
     <footer class="footer">
       <span data-i18n="footer">100 % procédural · aucun sample</span>
       <span class="dot">·</span>

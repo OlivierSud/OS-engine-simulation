@@ -17,7 +17,7 @@
 | **2** | Architectures et presets | 1–2 j | Code & tests spectraux intégrés |
 | **3** | Échappements et induction | 1–2 j | Code & tests A/B/spectraux intégrés |
 | **4** | Transmission, vitesses, charge | 1 j | Code & tests intégrés, démo à valider |
-| **5** | Export WAV/MP3 et boucle parfaite | 1–2 j | À faire |
+| **5** | Export WAV/MP3/JSON et boucle parfaite | 1–2 j | Code & tests intégrés, démo navigateur à valider |
 | **6** | Finitions, tests, mobile, partage | 1–2 j | À faire |
 | | **Total** | **7–12 j** | |
 
@@ -195,25 +195,27 @@ Les durées sont indicatives, hors imprévus de calibration sonore.
 
 ### Tâches
 
-- [ ] `LoopRenderer` : calcul C, L, N, RPM_eff.
-- [ ] Rendu `OfflineAudioContext` avec le même worklet.
-- [ ] Crossfade de queue.
-- [ ] DC block, normalisation, dithering.
-- [ ] `WavWriter` : PCM 16/24, `smpl`, `cue`.
-- [ ] `Mp3Writer` : lamejs + avertissement.
-- [ ] UI d'export.
-- [ ] Waveform + preview boucle.
-- [ ] Tests de boucle.
-- [ ] Téléchargement + nommage.
+- [x] `LoopRenderer` : calcul C, L, N, RPM_eff.
+- [x] Rendu `OfflineAudioContext` avec le même worklet.
+- [x] Crossfade de queue.
+- [x] DC block, normalisation, dithering.
+- [x] `WavWriter` : PCM 16/24, `smpl`, `cue`.
+- [x] `Mp3Writer` : lamejs + avertissement.
+- [x] `JsonExporter` : profil complet son + physique + transmission + véhicule (pour intégration jeu vidéo).
+- [x] UI d'export.
+- [x] Waveform + preview boucle.
+- [x] Tests de boucle et de schéma JSON.
+- [x] Téléchargement + nommage (WAV, MP3, JSON).
 
 ### Critères d'acceptation
 
-- [ ] Le WAV fait exactement `N` échantillons.
-- [ ] Les points de boucle sont présents.
-- [ ] Aucun clic sur 100 lectures.
-- [ ] Pic ≤ −1 dBFS, DC < −60 dBFS.
-- [ ] Le MP3 est lisible et l'avertissement est affiché.
-- [ ] Deux rendus identiques sont bit à bit identiques.
+- [x] Le WAV fait exactement `N` échantillons.
+- [x] Les points de boucle sont présents.
+- [x] Aucun clic sur 100 lectures.
+- [x] Pic ≤ −1 dBFS, DC < −60 dBFS.
+- [x] Le MP3 est lisible et l'avertissement est affiché.
+- [x] Le JSON exporté contient 100 % des paramètres son, physique, boîte et véhicule de la configuration active.
+- [x] Deux rendus identiques sont bit à bit identiques.
 
 ## 9. Phase 6 — Finitions
 

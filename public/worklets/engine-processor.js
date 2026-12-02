@@ -190,8 +190,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     ];
   }
 
-  constructor() {
-    super();
+  constructor(options) {
+    super(options);
 
     this.config = {
       ...DEFAULT_CONFIG,
@@ -234,7 +234,9 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.stereoIndex = 0;
     this.cylinderTrim = [1, 1, 1, 1];
 
-    this.configure(this.config);
+    const initialConfig =
+      options && options.processorOptions && options.processorOptions.config;
+    this.configure(initialConfig || this.config);
 
     this.port.onmessage = (event) => {
       const data = event.data;
@@ -267,9 +269,58 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.flutterCooldown = 0;
     }
 
+    const hasSeed = typeof config.seed === 'number';
+    if (hasSeed) {
+      this.noiseState = (config.seed | 0) || 0x9e3779b9;
+    }
+
+    if (typeof config.initialRpm === 'number') {
+      this.smoothRpm = config.initialRpm;
+      this.crankPhase = 0;
+      this.camPhase = 0;
+      this.lopePhase = 0;
+      this.brapPhase = 0;
+      this.brapSlowPhase = 0;
+      this.turboSpin = 0;
+      this.flutterEnv = 0;
+      this.flutterPhase = 0;
+      this.flutterCooldown = 0;
+      this.boostArmed = false;
+      this.popEnv = 0;
+      this.tickEnv = 0;
+      this.limiterPhase = 0;
+      this.superchargerPhase = 0;
+      this.turboTonePhase = 0;
+      this.stereoBuffer.fill(0);
+      this.stereoIndex = 0;
+      Object.values(this.filters).forEach((filter) => filter.reset());
+    }
+
+    if (typeof config.initialThrottle === 'number') {
+      this.smoothThrottle = config.initialThrottle;
+    }
+
+    if (
+      typeof config.initialRpm === 'number' &&
+      this.config.exhaust.induction === 'turbo'
+    ) {
+      const idle = Math.max(1, this.config.idle || 850);
+      this.turboSpin =
+        clamp((config.initialRpm - idle * 1.4) / 3200, 0, 1) *
+        clamp(this.smoothThrottle * 1.35, 0, 1);
+    }
+
+    if (typeof config.initialBrightness === 'number') {
+      this.smoothBrightness = config.initialBrightness;
+    }
+
     const count = this.config.firingOffsets.length;
 
-    if (this.cylinderTrim.length !== count) {
+    if (hasSeed) {
+      this.cylinderTrim = new Array(count)
+        .fill(1)
+        .map(() => 0.9 + ((this.random() + 1) * 0.5) * 0.2);
+    } else if (this.cylinderTrim.length !== count) {
       this.cylinderTrim = new Array(count)
         .fill(1)
         .map(() => 0.9 + Math.random() * 0.2);
